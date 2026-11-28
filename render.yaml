@@ -5,7 +5,7 @@ services:
     plan: free
     region: singapore
     buildCommand: node --check server.mjs
-    startCommand: node server.mjs
+    startCommand: npm start
     healthCheckPath: /healthz
     envVars:
       - key: D1_ACCOUNT_ID

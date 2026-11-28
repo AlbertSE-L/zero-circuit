@@ -1,5 +1,5 @@
 {
   "name": "zero-circuit-lan", "version": "0.1.0", "private": true,
-  "type": "module", "engines": {"node": ">=20"},
-  "scripts": {"start": "node server.mjs", "test": "node --test"}
+  "type": "module", "engines": {"node": ">=22"},
+  "scripts": {"start": "node gateway.mjs", "build": "npm --prefix rose-app ci --ignore-scripts --no-audit --no-fund && npm --prefix rose-app run build && node rose-app/scripts/bundle-server.mjs", "test": "node --test test/*.test.mjs"}
 }

@@ -83,6 +83,7 @@ export function createServer({dataDir=new URL('./.data/',base)}={}) {
 }
 function addresses(port){return Object.entries(networkInterfaces()).flatMap(([name,items])=>items.filter(i=>i.family==='IPv4'&&!i.internal&&!i.address.startsWith('169.254.')&&!/vmware|virtualbox|vEthernet|loopback|tap|wintun/i.test(name)).map(i=>({name,url:`http://${i.address}:${port}`})));}
 if(process.argv[1]===fileURLToPath(import.meta.url)){
-  const port=Number(process.env.PORT||8790),server=createServer();server.on('error',e=>{console.error(e.code==='EADDRINUSE'?`端口 ${port} 已被占用，请先停止旧服务或使用其他端口。`:e.message);process.exitCode=1;});
-  server.listen(port,'0.0.0.0',()=>{console.log(`零点回路 · 本地合作推理\n电脑打开：http://localhost:${port}`);for(const a of addresses(port))console.log(`手机访问（${a.name}）：${a.url}`);console.log('仅供可信局域网使用。请勿映射公网端口。按 Ctrl+C 停止，房间保存在 .data 中。');});
+  // Preserve the existing Render start command as well as local start.cmd.
+  // No install or compile occurs on startup: release assets are built and tested before publication.
+  import('./gateway.mjs').then(({startGateway})=>startGateway()).catch(error=>{console.error(error.message);process.exitCode=1;});
 }

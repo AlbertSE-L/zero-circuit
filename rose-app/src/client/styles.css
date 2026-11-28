@@ -1,0 +1,2031 @@
+:root {
+  color-scheme: dark;
+  --bg: #14100f;
+  --surface: #1e1817;
+  --surface-2: #2a2220;
+  --border: #3a2f2c;
+  --text: #ece5e2;
+  --muted: #a2908b;
+  --blood: #b3312f;
+  --rose: #e6c7c4;
+  --gold: #d8b26a;
+  --blade: #7d9bb5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.6 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+#root {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 16px 16px 48px;
+}
+
+h1 {
+  font-size: 22px;
+  margin: 8px 0;
+}
+
+h2 {
+  font-size: 14px;
+  margin: 0 0 10px;
+  color: var(--gold);
+  font-weight: 600;
+}
+
+h3 {
+  font-size: 12px;
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.dim {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.lobby {
+  padding-top: 24px;
+}
+
+/* 大厅头部：程序画纹章（白玫瑰 + 双刃，见 artwork.tsx 的 HallEmblem）+ 标题 */
+.lobby-head {
+  text-align: center;
+  padding-bottom: 6px;
+}
+
+.hall-emblem {
+  display: block;
+  width: min(320px, 88%);
+  height: auto;
+  margin: 0 auto 2px;
+}
+
+.lobby-head h1 {
+  margin: 0;
+  color: var(--gold);
+  letter-spacing: 0.14em;
+}
+
+.lobby-head .dim {
+  margin: 4px auto 0;
+  max-width: 560px;
+}
+
+/* 大厅分节：与牌桌面板同一套卡片语言 */
+.lobby-sec {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  margin: 14px 0;
+}
+
+/* 分节标题：金色菱形起头 + 右侧渐隐细线（只作用于大厅内的 h2） */
+.lobby h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.lobby h2::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  background: var(--gold);
+  transform: rotate(45deg);
+  opacity: 0.85;
+}
+
+.lobby h2::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, rgba(216, 178, 106, 0.4), transparent);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0 14px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+
+.topbar strong {
+  color: var(--rose);
+}
+
+/* 只作用于「重设」按钮；座位按钮在 .seats 内，不能被一起推右 */
+.topbar>button {
+  margin-left: auto;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+/* 联机房间开局前：牌桌保持连接但不显示（房主点「开始游戏」后立即出现） */
+.board-hidden {
+  display: none;
+}
+
+/* 「游戏进程」等面板的标题行：标题与右侧按钮同排 */
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.panel-head h2 {
+  margin: 0;
+}
+
+.banner {
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid;
+}
+
+.banner.whiteRose {
+  border-color: var(--rose);
+  color: var(--rose);
+}
+
+.banner.bloodBlade {
+  border-color: var(--blood);
+  color: #f0a3a1;
+}
+
+/* ══ 胜负：旗帜入场（2 秒，一次）══ */
+@media (prefers-reduced-motion: no-preference) {
+  .banner {
+    animation: banner-in 2000ms ease-out 1;
+  }
+}
+
+@keyframes banner-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+    box-shadow: 0 0 0 0 rgba(216, 178, 106, 0.35);
+  }
+
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    box-shadow: 0 0 18px 2px rgba(216, 178, 106, 0.35);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    box-shadow: 0 0 0 0 rgba(216, 178, 106, 0);
+  }
+}
+
+/* 轮次轨道：N 个六边形对应 N 轮，发动后按顺序填充水晶编号 */
+.crystal-track {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+/* 六边形宝石（SVG 本体见 artwork.tsx 的 CrystalHex）：容器只负责定位与尺寸 */
+.track-hex {
+  width: 26px;
+  height: 28px;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.track-hex-body {
+  position: relative;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 已发动的水晶：编号转深色（与玩家区已放出水晶 .crystal.placed 同一观感，色值在 SVG 内） */
+.track-hex.filled .track-hex-body {
+  color: #241f1e;
+  font-weight: 600;
+}
+
+/* ══ 水晶发动：刚放上版图的那一枚在轮次轨道上高亮一下，解释「本轮的技能从哪来」 ══ */
+@media (prefers-reduced-motion: no-preference) {
+  .track-hex.launching {
+    animation: crystal-launch 800ms cubic-bezier(0.3, 0.7, 0.3, 1) 1;
+  }
+}
+
+@keyframes crystal-launch {
+  0% {
+    transform: scale(1);
+  }
+
+  25% {
+    transform: scale(1.35);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 技能名与效果浮现（与轨道高亮同时开始，800ms = CRYSTAL_PULSE_MS） */
+@media (prefers-reduced-motion: no-preference) {
+  .round-note.launching {
+    animation: round-note-in 800ms ease-out 1;
+  }
+}
+
+@keyframes round-note-in {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  35% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 版图三栏：左（白蔷薇 / 献祭）· 中（弃牌区，窄）· 右（血刃 / 死亡） */
+.board-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+
+.board-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.board-col .zone {
+  flex: 1;
+}
+
+/* 版图内的次级标题（轮次 / 献祭区 / 弃牌区 / 血刃区）：加粗放大并改用亮色，明显区别于正文与格子标题 */
+.col-head {
+  margin: 0 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid rgba(162, 144, 139, 0.35);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.board-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.zone {
+  background: var(--surface-2);
+  /* 每格独立边框，与区块外框共同构成「格子」感 */
+  border: 1px solid rgba(162, 144, 139, 0.25);
+  border-radius: 8px;
+  padding: 10px;
+  min-height: 72px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* 版图区（献祭 / 白蔷薇 / 血刃 / 死亡）里的卡牌：**不叠放、让它换行**。
+   这些区域是玩家必须看清的公开信息，卡名条在卡片底部居中，一旦横向叠放就会被盖住。
+   5 人局的阈值最多 4 张，44px 宽 + 6px 间距约 194px，单行放得下。 */
+.zone .chips {
+  align-items: flex-start;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.chip-bud {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.chip-blade {
+  border-color: var(--blood);
+  color: #f0a3a1;
+}
+
+/* 顺序公开（2 号）时在卡牌下方标注出牌者；匿名公开不会渲染该标注 */
+.reveal-item {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.reveal-owner {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* 「上一轮公开」里的出牌情况（自持币者起顺时针，只列状态、不含牌面） */
+.play-status {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+/* 第一行：标题与起始情况（出牌情况 + 自持币者） */
+.play-status-label {
+  margin: 0 0 4px;
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* 第二行起：实际出牌情况名单 */
+.play-status-list {
+  margin: 0;
+  color: var(--text);
+}
+
+.play-status-list em {
+  font-style: normal;
+}
+
+/* 已出牌：标题同款金黄色 + 加粗；跳过：灰白色 */
+.play-status-played {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.play-status-passed {
+  color: #cfc8c4;
+}
+
+em.bud {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--gold);
+  font-style: normal;
+}
+
+/* 花苞图标本体（SVG 见 artwork.tsx 的 BudMark）：竖直苞 11×15 */
+em.bud>svg {
+  flex: none;
+  width: 11px;
+  height: 15px;
+}
+
+/* 死亡花苞：灰白凋谢形，与金色的献祭花苞区分 */
+em.bud-dead {
+  color: var(--muted);
+}
+
+em.blade {
+  color: var(--blood);
+  font-style: normal;
+}
+
+/* 白蔷薇区的白花标识与进度数字：白色，区别于金色花苞与红色血刃 */
+em.rose-count {
+  color: #fff;
+  font-style: normal;
+}
+
+/* 游戏进程：独立面板描述当前步骤（原先埋在玩家区底部，不够醒目） */
+.progress {
+  box-shadow: inset 3px 0 0 var(--border);
+}
+
+.progress.me {
+  border-color: var(--gold);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+
+.progress .step {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.progress.me .step {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.progress .meta {
+  margin: 6px 0 0;
+}
+
+/* 轮次水晶轨道已挪到「游戏进程」面板底部 */
+.progress .col-head {
+  margin-top: 12px;
+}
+
+.progress .crystal-track {
+  margin-bottom: 0;
+}
+
+/* 本轮发动的水晶与效果：紧跟轮次轨道，避免只看编号不知道发生了什么 */
+.round-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.round-note strong {
+  color: var(--gold);
+  margin-right: 4px;
+}
+
+/* ══ 牌桌场景（2026-10-18 竖版改版）：三行席位 + 桌心纹章水印 ══
+   席位分布来自共享纯函数 scene.ts 的 seatLayout（zone/col：自己恒在底行——6–7 人局
+   与下家同行、其余人数居中，其余按「自己起顺时针」填入 底行两侧 / 左右两翼 / 顶行）
+   ——这里只负责把各分区横排居中。
+   席位卡为「身份 / 资源 / 标注两行」的紧凑横卡（宽度随视口收缩，手机上不再互相挤压）；
+   紧凑列表兜底（.players）保持改造前原样。 */
+.table-scene {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  margin: 4px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 90% at 50% 45%, rgba(216, 178, 106, 0.07), transparent 70%),
+    var(--surface);
+}
+
+/* 顶行：2–3 张席位卡按剩余宽度均匀分布（space-evenly）——顶行卡越少间距越大，
+   席位沿桌沿铺开（如 5 人局顶 2 张分居左右上方，而不是挤在中间）；
+   gap 仅作为窄视口下的最小间距兜底 */
+.table-row {
+  display: flex;
+  justify-content: space-evenly;
+  gap: 10px;
+}
+
+/* 中间行：左翼 + 桌心水印 + 右翼（两翼各 0–3 席，纵排见 .table-wing）。
+   min-height 按两翼行数**分档**预留（.table-scene.wings-3 = 9–10 人局两翼 3 行档）：
+   2 行档按席位卡 114px × 2 + 两翼行距 10px ≈ 238，取 240 留 2px 冗余，
+   5–6 人局两翼只有 1 张卡时同样占住 2 行高度（单卡垂直居中），5–8 人局桌布等高；
+   3 行档按 114px × 3 + 行距 10px × 2 ≈ 362，取 364（同法留冗余），9 与 10 人局等高 */
+.table-mid {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-height: 240px;
+}
+
+.table-scene.wings-3 .table-mid {
+  min-height: 364px;
+}
+
+/* 桌心：纹章水印（纯装饰，z-index 低于席位卡（2）且 pointer-events: none） */
+.table-center {
+  flex: 1;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.table-watermark {
+  /* 宽度定在 .table-center 网格里（有确定宽度，百分比不循环解析）；
+     82% ≈ 铺满桌心的「桌布」观感，又不碰左右两翼的席位卡 */
+  width: 82%;
+  max-width: 560px;
+  opacity: 0.09;
+}
+
+.table-watermark .hall-emblem {
+  width: 100%;
+  margin: 0;
+}
+
+/* 牌桌与自区里的席位：普通文档流（分区由 Board 分好、排布交给 .table-row / .table-mid
+   与 .self-console）；position: relative 只作为眼睛角标的定位基准 */
+:is(.table-scene, .self-console) .player-line {
+  position: relative;
+  z-index: 2;
+}
+
+/* 席位卡：座位/头像/昵称 → 手牌/水晶/持币 → 标注区（顺序与紧凑列表一致）。
+   宽度 clamp——桌面 132px、375 手机 ≈101px、320 极窄 ≈86px，
+   顶行 3 卡 + 间距始终放得下（窄视口参数单独预算过的教训）。
+   行高 auto auto 42px：昵称行贴顶、手牌/水晶/持币行紧随其下（不拉开距离）、
+   第三行固定为「两行标注」的高度（桌面药丸 ≈18.3px/行 + 4px 行距 ≈ 40.6px，
+   手机 ≈17px/行 → 38px，42px 均放得下）；卡片不再用 3:4 定高，
+   高度由内容决定（≈112px），避免下半部留出大片空白。 */
+:is(.table-scene, .self-console) .player-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto 42px;
+  grid-template-areas:
+    'seat avatar name'
+    'hand crystal coin'
+    'tags tags tags';
+  align-items: center;
+  align-content: start;
+  gap: 4px 6px;
+  width: clamp(86px, 27vw, 132px);
+  padding: 8px 9px;
+  border-radius: 10px;
+}
+
+:is(.table-scene, .self-console) .player-row .seat {
+  grid-area: seat;
+}
+
+:is(.table-scene, .self-console) .player-row .avatar {
+  grid-area: avatar;
+}
+
+:is(.table-scene, .self-console) .player-row .pname {
+  grid-area: name;
+  /* 压掉列表模式的 4.4em 定宽：竖版卡里昵称吃掉剩余宽度，超出省略（title 看全名） */
+  width: auto;
+  min-width: 0;
+  font-size: 12px;
+}
+
+:is(.table-scene, .self-console) .player-row .hand-box {
+  grid-area: hand;
+}
+
+:is(.table-scene, .self-console) .player-row .crystal {
+  grid-area: crystal;
+}
+
+/* 持币硬币独占一格（手牌 / 水晶同行）；非持币时格子留空、卡片尺寸不变 */
+:is(.table-scene, .self-console) .player-row .coin-cell {
+  grid-area: coin;
+  display: grid;
+  place-items: center;
+}
+
+/* 标注区：独占第三行（固定两行高）、全宽换行排布、自资源行下方起排；
+   紧凑药丸（11px 字 + 1.3 行高 ≈ 18.3px/行），最多显示两行，更多则裁掉
+   （title 与紧凑列表兜底） */
+:is(.table-scene, .self-console) .player-row .tags {
+  grid-area: tags;
+  align-self: start;
+  justify-content: flex-start;
+  max-height: 42px;
+  overflow: hidden;
+}
+
+:is(.table-scene, .self-console) .tag {
+  padding: 1px 5px;
+  line-height: 1.3;
+}
+
+/* 桌上「（你）」由 .me 的描边色表达，省出一行宽度 */
+:is(.table-scene, .self-console) .player-row .self-slot {
+  display: none;
+}
+
+/* 眼睛标注是卡片左上角角标（列表模式仍是左侧独立槽位；透明度语义不变）；
+   牌桌 padding 14px ≥ 角标外伸 7px，不会出界（绝对定位子元素不受父级 padding 约束，
+   但 .player-line 已是 relative 定位基准，外伸量在桌布 padding 内） */
+:is(.table-scene, .self-console) .eye-slot {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  z-index: 3;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+/* 两翼：纵排（7–8 人局各 2 张、5–6 人局各 1 张），DOM 顺序即 seatLayout 的 col 升序。
+   左翼反向（column-reverse）：col 0 的下家贴向底行的自己——顺时针读序是
+   自己 → 左翼（下→上）→ 顶行（左→右）→ 右翼（上→下）。 */
+.table-wing {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.table-wing.left {
+  flex-direction: column-reverse;
+}
+
+/* 自区 = 当前视角玩家独享的控制台：牌桌外的独立面板（左＝自己的席位卡，右＝手牌空间），
+   与桌布底色明显分隔；金色左侧描边沿用 .progress.me 的「你」语义 */
+.self-console {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  margin: 0 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+
+.self-seat {
+  flex: none;
+}
+
+.self-hand {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 面板态的块级间距在手牌空间里收掉（间距统一由上面的 gap 负责）；手牌行保留自动换行 */
+.self-hand .identity,
+.self-hand .skill-note,
+.self-hand .actions {
+  margin: 0;
+}
+
+.self-hand .hand {
+  min-width: 0;
+}
+
+/* 观战占位（卡背）：压暗一档，强调「不可见」 */
+.self-hand.spectator .hand {
+  opacity: 0.72;
+}
+
+/* 卡背：复用卡框与四角饰花（.cardface 结构），中央一枚白玫瑰水印、无卡名条 */
+.cardface.back .cardface-back-mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.cardface.back .cardface-back-mark svg {
+  width: 46%;
+}
+
+.players {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* 玩家行 + 左侧的睁眼标注槽位；标注是独立按钮，必须放在行按钮之外 */
+.player-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.player-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* ══ 回合提醒：轮到的座位脉冲一下，避免漏看「该谁行动了」 ══ */
+@media (prefers-reduced-motion: no-preference) {
+  .player-row.turn-pulse {
+    animation: turn-pulse 900ms ease-out 1;
+  }
+}
+
+@keyframes turn-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(216, 178, 106, 0.55);
+    border-color: var(--gold);
+  }
+
+  60% {
+    box-shadow: 0 0 0 6px rgba(216, 178, 106, 0);
+    border-color: var(--gold);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(216, 178, 106, 0);
+    border-color: var(--border);
+  }
+}
+
+.player-row.me {
+  border-color: var(--rose);
+}
+
+.player-row.picked {
+  background: var(--blood);
+  border-color: var(--blood);
+}
+
+.player-row:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+/* 断线中的玩家行：整行变灰（行末标签为「断线中」或「AI 托管」） */
+.player-row.offline {
+  opacity: 0.5;
+}
+
+.player-row:not(:disabled):hover {
+  border-color: var(--gold);
+}
+
+/* ══ 当前行动者：绿色光晕常驻 ══
+   G.currentActor 是当前行动者（阶段交替 / 结束后为 null，光晕随之消失）；
+   turn-pulse 是换人瞬间的一次性金色脉冲，本规则是行动期间的持续标识，二者叠加。
+   box-shadow 不参与布局，席位卡尺寸不变（布局预算见 PROGRESS §8「会增长的内容必须封顶」）。
+   放在 .me / .picked / hover 之后：同为两级选择器，后写的胜出——行动中优先显示绿色。 */
+.player-row.acting {
+  border-color: rgba(94, 178, 118, 0.9);
+  box-shadow:
+    0 0 0 1.5px rgba(94, 178, 118, 0.65),
+    0 0 14px rgba(94, 178, 118, 0.35);
+}
+
+.seat {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  flex: none;
+}
+
+.pname {
+  flex: none;
+  width: 4.4em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 「（你）」占位槽：定宽 + 更小的字号，「（你）」是三个全角字符 */
+.self-slot {
+  flex: none;
+  width: 3em;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* 手牌数量：矩形框 + 框内数字 */
+.hand-box {
+  flex: none;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 手牌为 0 时，框与数字一起转为浅灰 */
+.hand-box.empty {
+  color: var(--muted);
+  border-color: var(--muted);
+  background: transparent;
+  opacity: 0.45;
+}
+
+/* 水晶：六边形宝石（SVG 本体见 artwork.tsx 的 CrystalHex）；未放出为暗色，放出后转浅灰白 */
+.crystal {
+  flex: none;
+  width: 22px;
+  height: 24px;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+/* SVG 宝石铺满容器，文字层（编号）浮在其上 */
+.crystal>svg,
+.track-hex>svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.crystal-body {
+  position: relative;
+  color: var(--rose);
+  font-size: 11px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.crystal.placed .crystal-body {
+  color: #241f1e;
+}
+
+.tags {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.tag {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--gold);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+/* 「已跳过」标签：与金色的「已出牌」区分，整体转为浅灰 */
+.tag.gray {
+  color: var(--muted);
+  border-color: var(--muted);
+}
+
+/* 持币标记：银色钱币（金属渐变 + 六角星刻纹），替代原先的「持币」文字标签 */
+.coin {
+  flex: none;
+  /* 18×18：圆比同宽方形显大，22 过大、15 过小，取中间值；
+     传币飞行的硬币（26px）保持略大以突出动态 */
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f4f6f8, #c6ccd2 55%, #8d959d);
+  box-shadow:
+    inset 0 0 0 1px rgba(45, 50, 56, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    inset 0 -1.5px 2px rgba(45, 50, 56, 0.35);
+}
+
+/* 空心六角星：两个内接等边三角形的描边（不填充）；外接圆半径随硬币等比缩放
+   （15 单位 viewBox 拉满硬币，顶点落在硬币内圈线上） */
+.coin svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: rgba(88, 96, 104, 0.85);
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+}
+
+/* ══ 传币动画：硬币从上一位持币者的玩家行飞向新持币者 ══
+   位置与位移由 JS 测量给出（行内 left/top 与 transform）；这里只负责外观与过渡。
+   纯展示层：pointer-events 关掉，不拦截任何操作。 */
+.coin-flight {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.coin-flight-body {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f7f9fb, #c6ccd2 55%, #8d959d);
+  box-shadow:
+    inset 0 0 0 1px rgba(45, 50, 56, 0.45),
+    0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+.coin-flight-body svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: rgba(88, 96, 104, 0.85);
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+}
+
+/* 飞行：下一帧加上位移后走这条过渡（时长与 COIN_FLIGHT_MS 一致） */
+@media (prefers-reduced-motion: no-preference) {
+  .coin-flight-body.flying {
+    transition: transform 500ms cubic-bezier(0.35, 0.08, 0.3, 1);
+  }
+
+  .coin-flight-body.flying::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(216, 178, 106, 0.4), transparent 70%);
+  }
+}
+
+/* 无障碍：减弱动效时硬币直接出现在终点，不做飞行 */
+@media (prefers-reduced-motion: reduce) {
+  .coin-flight-body.flying {
+    transition: none;
+  }
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.room-input {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  min-width: 150px;
+}
+
+.room-input:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+
+/* 大厅顶部的身份条：UID 格子（游客 10 位 / 专属账号 9 位）+ 注册 / 登录 / 退出 */
+.account-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.uid-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.account-form {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.account-form .room-input {
+  min-width: 120px;
+}
+
+.btn {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--gold);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn.primary {
+  background: var(--blood);
+  border-color: var(--blood);
+  color: #fff;
+}
+
+.btn.small {
+  padding: 3px 9px;
+  font-size: 12px;
+}
+
+.seats {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.notice {
+  margin: 0 0 12px;
+  border-left: 2px solid var(--border);
+  padding-left: 10px;
+}
+
+.notice code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  color: var(--gold);
+}
+
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 55%);
+  z-index: 20;
+}
+
+.modal {
+  max-width: 320px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 18px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
+}
+
+.modal p {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* 房间面板：座位格子 + 观战席 */
+.seat-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.seat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 96px;
+  padding: 10px 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.seat-card.empty {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.seat-card.empty:hover {
+  border-color: var(--gold);
+  color: var(--text);
+}
+
+.seat-card.mine {
+  border-color: var(--gold);
+}
+
+/* 「转移房主」模式下可点的目标：已入座、且不是自己的座位 */
+.seat-card.selectable {
+  border-color: var(--gold);
+  border-style: dashed;
+}
+
+.seat-card.selectable:hover {
+  background: var(--surface);
+}
+
+/* 断线中的座位：整体变灰（未开局超 1 分钟按退出处理；对局进行中座位保留到本局结束） */
+.seat-card.offline {
+  opacity: 0.45;
+}
+
+/* AI 托管中的座位（对局中断线超 3 分钟）：服务器代为操作，比纯断线略亮一点 */
+.seat-card.ai {
+  opacity: 0.7;
+}
+
+.seat-card:disabled {
+  cursor: default;
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  flex: none;
+}
+
+.avatar.small {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+}
+
+.seat-name {
+  font-size: 12px;
+  max-width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seat-no {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* 房主标记：金色小徽标（替代原先的「 · 房主」纯文本） */
+.host-chip {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--gold);
+  border: 1px solid rgba(216, 178, 106, 0.6);
+  border-radius: 999px;
+  padding: 0 5px;
+  margin-left: 3px;
+  vertical-align: 1px;
+}
+
+/* 空座位：头像圈虚线化，与已入座区分 */
+.seat-card.empty .avatar {
+  border-style: dashed;
+}
+
+/* 自己的座位：头像圈描金 */
+.seat-card.mine .avatar {
+  border-color: var(--gold);
+}
+
+/* 顶栏的房间名 */
+.room-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gold);
+}
+
+/* 顶栏的房间名 / 房间号格子（内含复制图标） */
+.room-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 7px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  color: var(--gold);
+  background: var(--surface);
+}
+
+.icon-btn.copied {
+  color: var(--gold);
+}
+
+.icon-btn svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 观战视角聚焦的玩家行 */
+.player-row.focused {
+  outline: 1px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.identity {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+
+.identity strong {
+  color: var(--rose);
+}
+
+/* 自己的水晶技能：编号只是指针，必须把名称与效果一并给出 */
+.skill-note {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 13px;
+}
+
+.skill-note strong {
+  color: var(--gold);
+}
+
+.skill-note .dim {
+  display: block;
+  margin-top: 2px;
+}
+
+/* 技能组明细：把一套技能组展开成「水晶槽 + 技能名」小标签，悬停显示该技能效果 */
+.loadout-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+
+.loadout-chips .chip {
+  color: var(--text);
+  cursor: help;
+}
+
+/* 槽位号画在小水晶里（SVG 见 artwork.tsx 的 CrystalHex），编号浮在宝石上 */
+.loadout-chips .chip .chip-hex {
+  position: relative;
+  flex: none;
+  width: 15px;
+  height: 16px;
+}
+
+.loadout-chips .chip-hex svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.loadout-chips .chip-hex b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #241f1e;
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 房主选中但尚未保存的技能组预览 */
+.loadout-preview {
+  margin-top: 8px;
+}
+
+.loadout-preview .loadout-chips {
+  margin-top: 4px;
+}
+
+/* ══ 卡面：画心（cover）+ 程序画的卡框（金线 + 四角饰花）+ 独立卡名条 ══
+   卡框与卡名由程序渲染，故多张卡绝对一致、改文案零成本，也不会被卡槽裁掉（详见 docs/UI-OVERHAUL-PLAN.md §5.4）。 */
+.cardface {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  flex: none;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #0d0a09;
+  box-shadow: inset 0 0 0 1px rgba(216, 178, 106, 0.35);
+}
+
+.cardface-panel {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 2px 2px 1px;
+  border: 1px solid rgba(216, 178, 106, 0.7);
+  border-radius: 2px;
+  overflow: hidden;
+  background: #0d0a09;
+}
+
+.cardface-art {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+
+.cardface-corner {
+  position: absolute;
+  color: var(--gold);
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.cardface-corner.tl {
+  top: 1px;
+  left: 1px;
+}
+
+.cardface-corner.tr {
+  top: 1px;
+  right: 1px;
+  transform: scaleX(-1);
+}
+
+.cardface-corner.bl {
+  bottom: 1px;
+  left: 1px;
+  transform: scaleY(-1);
+}
+
+.cardface-corner.br {
+  bottom: 1px;
+  right: 1px;
+  transform: scale(-1, -1);
+}
+
+.cardface-name {
+  flex: none;
+  text-align: center;
+  color: var(--gold);
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* 尺寸变体：四种都保持 2:3（实体扑克牌比例） */
+.cardface.mini {
+  width: 44px;
+  height: 66px;
+}
+
+.cardface.mini .cardface-corner {
+  width: 9px;
+}
+
+.cardface.mini .cardface-name {
+  font-size: 8px;
+}
+
+.cardface.hand {
+  width: 78px;
+  height: 117px;
+}
+
+.cardface.hand .cardface-corner {
+  width: 13px;
+}
+
+.cardface.hand .cardface-name {
+  font-size: 10px;
+  padding: 1px 0 3px;
+}
+
+.cardface.reveal {
+  width: 96px;
+  height: 144px;
+}
+
+.cardface.reveal .cardface-corner {
+  width: 16px;
+}
+
+.cardface.reveal .cardface-name {
+  font-size: 11px;
+  padding: 2px 0 4px;
+}
+
+/* 结算动画：占满外层容器（外层已按 2:3 定尺寸） */
+.cardface.fill {
+  width: 100%;
+  height: 100%;
+}
+
+.cardface.fill .cardface-corner {
+  width: 14px;
+}
+
+.cardface.fill .cardface-name {
+  font-size: 10px;
+  padding: 1px 0 3px;
+}
+
+.hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 手牌按钮只是一层裸包装：视觉全部由内部的卡面承担 */
+.card {
+  display: block;
+  padding: 0;
+  border: none;
+  background: none;
+  border-radius: 4px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease-out;
+}
+
+.card:hover:not(:disabled) .cardface {
+  box-shadow: inset 0 0 0 1px rgba(216, 178, 106, 0.35), 0 0 0 1px var(--gold);
+}
+
+.card.selected {
+  transform: translateY(-4px);
+}
+
+.card.selected .cardface {
+  box-shadow:
+    inset 0 0 0 1px rgba(216, 178, 106, 0.35),
+    0 0 0 1px var(--gold),
+    0 6px 14px rgba(0, 0, 0, 0.5);
+}
+
+.card:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.knowledge {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+.knowledge li {
+  margin-bottom: 4px;
+}
+
+.log {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.log li {
+  margin-bottom: 2px;
+}
+
+/* 白蔷薇标识：白色蔷薇，区别于司教/信者的黄色花苞 */
+em.rose {
+  color: var(--rose);
+  font-style: normal;
+}
+
+.chip-rose {
+  border-color: var(--rose);
+  color: var(--rose);
+}
+
+/* 睁眼标注槽位：固定宽度保证座位号左对齐。
+   睁眼 = 眼睛图标（系统标注或自行标注）；未睁眼 = 半透明「闭眼」标记。
+   睁眼玩家视角的槽位由系统给出且不可修改（.locked），非睁眼玩家可点击切换。 */
+.eye-slot {
+  flex: none;
+  width: 22px;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  line-height: 1;
+  padding: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+  opacity: 0.2;
+  transition: opacity 0.15s;
+}
+
+/* 闭眼标记：描边路径，随 currentColor 与槽位透明度变化 */
+.eye-slot svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.eye-slot:not(.locked):hover {
+  opacity: 0.6;
+}
+
+.eye-slot.marked {
+  opacity: 1;
+  color: var(--gold);
+}
+
+.eye-slot.locked {
+  cursor: default;
+}
+
+.eye-slot:focus-visible {
+  opacity: 1;
+  outline: 1px dotted var(--gold);
+  outline-offset: 2px;
+}
+
+/* 角色配比编辑器 */
+.dist table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.dist td {
+  padding: 4px 0;
+  vertical-align: middle;
+}
+
+.dist .role-name {
+  width: 5em;
+}
+
+.dist .stepper {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dist .count {
+  min-width: 2em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 阵营色点：白蔷薇玫瑰白 / 暗刃血红 / 刃系（巨刃、双刃）钢蓝 / 其余金 */
+.dist .role-name::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: var(--gold);
+  vertical-align: 1px;
+}
+
+.dist tr[data-role='whiteRose'] .role-name::before {
+  background: var(--rose);
+}
+
+.dist tr[data-role='darkBlade'] .role-name::before {
+  background: var(--blood);
+}
+
+.dist tr[data-role='greatBlade'] .role-name::before,
+.dist tr[data-role='doubleBlade'] .role-name::before {
+  background: var(--blade);
+}
+
+/* 步进按钮圆形化 */
+.dist .stepper .btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  line-height: 1;
+}
+
+.warn {
+  color: var(--gold);
+  font-size: 13px;
+}
+
+/* 手机适配：收紧页面留白，压缩玩家行与版图网格，保证不横向溢出 */
+@media (max-width: 560px) {
+  #root {
+    padding: 10px 10px 40px;
+  }
+
+  .lobby-sec {
+    padding: 12px 10px;
+  }
+
+  .dist .stepper .btn {
+    width: 24px;
+    height: 24px;
+  }
+
+  h1 {
+    font-size: 19px;
+  }
+
+  .panel {
+    padding: 12px 10px;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    font-size: 12px;
+  }
+
+  .board-grid {
+    grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .board-col {
+    gap: 8px;
+  }
+
+  .progress .step {
+    font-size: 14px;
+  }
+
+  .track-hex {
+    width: 22px;
+    height: 24px;
+  }
+
+  .track-hex-body {
+    font-size: 11px;
+  }
+
+  .zone {
+    padding: 8px;
+    min-height: 60px;
+  }
+
+  .player-row {
+    font-size: 12px;
+    gap: 5px 8px;
+    padding: 7px 8px;
+  }
+
+  .player-line {
+    gap: 8px;
+  }
+
+  /* 竖版牌桌（手机）：收紧桌布留白与行距（卡宽由 clamp 自适应，三卡横排放得下） */
+  .table-scene {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .table-row {
+    gap: 6px;
+  }
+
+  .table-mid {
+    /* 同桌面分档：2 行档按两翼 2 行预留（114px × 2 + 两翼行距 6px ≈ 234，取 236 留冗余）；
+       3 行档（wings-3）按 114px × 3 + 行距 6px × 2 ≈ 354，取 356 */
+    min-height: 236px;
+  }
+
+  .table-scene.wings-3 .table-mid {
+    min-height: 356px;
+  }
+
+  /* 两翼纵排同理收紧；左翼的反向由上面的 .table-wing.left 保持 */
+  .table-wing {
+    gap: 6px;
+  }
+
+  /* 底行自区：手机上改上下堆叠（席位卡一行、手牌空间紧随其下），
+     避免席位卡把身份行与技能说明挤成窄条 */
+  .self-console {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .table-watermark {
+    width: 92%;
+  }
+
+  .eye-slot {
+    width: 18px;
+    font-size: 15px;
+  }
+
+  .eye-slot svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .seat {
+    width: 20px;
+    height: 20px;
+    font-size: 10px;
+  }
+
+  .pname {
+    width: 3.9em;
+  }
+
+  .self-slot {
+    width: 2.8em;
+    font-size: 10px;
+  }
+
+  .tag {
+    font-size: 10px;
+    padding: 1px 6px;
+  }
+
+  .hand {
+    gap: 6px;
+  }
+
+  /* 手牌卡面：手机 68×102（仍是 2:3） */
+  .cardface.hand {
+    width: 68px;
+    height: 102px;
+  }
+
+  .cardface.hand .cardface-name {
+    font-size: 9px;
+  }
+
+  /* 「上一轮公开」卡面：与结算动画的手机尺寸（≤72×108）对齐，飞入时才不会大幅缩放 */
+  .cardface.reveal {
+    width: 72px;
+    height: 108px;
+  }
+
+  .cardface.reveal .cardface-name {
+    font-size: 9px;
+  }
+
+  /* 版图小卡再收一档（同样不叠放，人多局自动换行） */
+  .cardface.mini {
+    width: 38px;
+    height: 57px;
+  }
+
+  .dist td {
+    padding: 3px 0;
+  }
+
+  .dist .role-name {
+    width: 4em;
+  }
+
+  .dist .stepper {
+    gap: 6px;
+  }
+
+  .log {
+    padding-left: 16px;
+  }
+
+  /* 公开结算动画：压缩弹窗与牌尺寸，移动端每行 4 张（10 人局 3 行也放得下） */
+  .reveal-stage {
+    width: 96vw;
+    max-height: 88vh;
+    padding: 12px;
+  }
+
+  .reveal-grid {
+    gap: 8px;
+  }
+
+  .reveal-anim-card {
+    width: clamp(46px, calc((100% - 30px) / 4), 72px);
+  }
+}
+
+/* ══ 公开结算的一幕：固定全屏层，严格 5 秒内拦截一切点击（不可跳过） ══ */
+.reveal-film {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 72%);
+  /* 后 2 秒遮罩淡出，但作为布局盒始终拦截点击 */
+  transition: background 2s ease-out;
+  touch-action: none;
+}
+
+.reveal-film.flying {
+  background: rgb(0 0 0 / 0%);
+}
+
+/* 弹窗（占据屏幕大部分空间）；底衬用伪元素，飞行阶段只淡出底衬、牌继续可见 */
+.reveal-stage {
+  position: relative;
+  width: min(94vw, 680px);
+  max-height: 84vh;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reveal-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 18px 48px rgb(0 0 0 / 55%);
+  transition: opacity 1.6s ease-out;
+}
+
+.reveal-film.flying .reveal-stage::before,
+.reveal-film.flying .reveal-stage-head {
+  opacity: 0;
+}
+
+.reveal-stage-head,
+.reveal-grid {
+  position: relative;
+  z-index: 1;
+}
+
+.reveal-stage-head {
+  margin: 0;
+  font-size: 16px;
+  text-align: center;
+  transition: opacity 1.6s ease-out;
+}
+
+.reveal-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* 前 3 秒：所有牌同时缓缓翻开；后 2 秒：缩小飞向结算区（飞行 transform 由行内样式给出） */
+.reveal-anim-card {
+  width: clamp(52px, calc((100% - 48px) / 5), 96px);
+  aspect-ratio: 2 / 3;
+  perspective: 800px;
+  transition:
+    transform 2s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.4s ease-in 1.6s;
+}
+
+.reveal-film.flying .reveal-anim-card {
+  opacity: 0;
+}
+
+.reveal-anim-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 3s linear;
+}
+
+.reveal-anim-card.flipped .reveal-anim-inner {
+  transform: rotateY(180deg);
+}
+
+.reveal-anim-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.reveal-anim-back {
+  background: repeating-linear-gradient(45deg, #241d1c 0 6px, #2c2422 6px 12px);
+}
+
+/* 正面牌面由卡面组件自带金线卡框与画心，故去掉外层装饰边框与底色，避免双重描边 */
+.reveal-anim-front {
+  transform: rotateY(180deg);
+  border: none;
+  border-radius: 1px;
+  background: none;
+}
+
+/* 飞行终点：「上一轮公开」面板聚焦，2 秒升到峰值（正好动画结束时最亮） */
+.panel.reveal-focus {
+  animation: reveal-focus 2s ease-in-out;
+}
+
+@keyframes reveal-focus {
+  from {
+    box-shadow: 0 0 0 0 rgb(216 178 106 / 0%);
+  }
+
+  to {
+    box-shadow:
+      0 0 0 2px var(--gold),
+      0 0 26px rgb(216 178 106 / 45%);
+  }
+}

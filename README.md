@@ -1,5 +1,15 @@
 # 零点回路 · Zero Circuit
 
+## 白蔷薇公网入口
+
+`/rose/` 使用独立的白蔷薇房间引擎，主题为月夜白蔷薇。源码及上游来源见 `rose-app/UPSTREAM.md`。生产构建关闭单机热座；每个浏览器只收到其席位有权查看的信息。第三方扩充技能明确标为待核验。
+
+`node server.mjs` 与 `npm start` 均启动统一网关：原有游戏继续使用原路由，白蔷薇静态资源位于 `/rose/`，房间 API 与 Socket.IO 同源。内部房间端口默认8791，不需要对公网暴露。完整房间状态暂存内存，服务重启后不能恢复正在进行的白蔷薇对局。
+
+发布前运行 `npm run build`，生成并提交 `rose-app/dist/` 与 `rose-app/release/`；服务器启动时无需联网安装依赖。后台联机自测：在本机服务启动后，进入 `rose-app` 运行 `node --import tsx scripts/smoke-online.ts`。此脚本创建临时测试房间、模拟5人与10人整局，并核对玩家信息隔离。
+
+Render沿用 `node --check server.mjs` 构建与现有 `node server.mjs` 启动命令也可加载白蔷薇。不要提交 `.data` 或 `node_modules`。
+
 面向同桌聚会的原创合作数字推理网页。2–5 人，主持人也是玩家。主持电脑运行服务，手机通过电脑 IP 加入；无需账号、数据库、云服务器或 npm 安装。
 
 ## 启动和加入

@@ -1,0 +1,4 @@
+# Generated bundles can contain encoding-table template literals. Preserve their exact bytes.
+rose-app/release/*.cjs -text -diff
+rose-app/dist/assets/*.js -text -diff
+*.webp -text -diff
