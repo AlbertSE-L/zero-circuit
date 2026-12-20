@@ -26,10 +26,11 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
 const table=document.querySelector('#table'),err=document.querySelector('#err'),mods=await(await fetch('/gang/mods')).json();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cards=h=>h.map(c=>'<b class="card" style="color:'+(/[♥♦]/.test(c)?'#9c2443':'#21221c')+'">'+esc(c)+'</b>').join('');
-let state,session=JSON.parse(sessionStorage.getItem('gang')||'null'),busy=false,reading=false,show=false,actionNotice='';
+let state,session=JSON.parse(sessionStorage.getItem('gang')||'null'),busy=false,reading=false,readPromise=null,show=false,actionNotice='';
 const invitation=new URLSearchParams(location.search).get('room');
 if(invitation && session?.code!==invitation) session=null;
 const phases=['白 · 底牌','黄 · 翻牌','橙 · 转牌','红 · 河牌'];
+function requestId(){return crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')}
 function home(){table.innerHTML='<section><small>01 / SELECT GAME</small><h2>选择游戏</h2><label>本桌游戏 <select id="game"><option value="gang">帮派 · 金库夜班（3–6 人）</option><option value="zero">零点回路（2–5 人）</option></select></label><div id="gang-form"><label>你的昵称 <input id="name" maxlength="16"></label><button data-c="create">主持新桌</button><label>六位房号 <input id="code" inputmode="numeric" maxlength="6"></label><button data-c="join">加入游戏</button></div><button id="open-zero" data-c="zero" hidden>进入零点回路准备开房 →</button></section>'}
 function btn(cmd,text,value='',attr=''){return '<button '+attr+' data-c="'+cmd+'" data-value="'+value+'">'+text+'</button>'}
 async function shareRoom(){
@@ -123,13 +124,15 @@ html+='<section><h3>队伍情报 · 牌力筹码日志</h3>'+([...r.events].reve
 if(r.history.length)html+='<details><summary>历轮筹码</summary>'+r.history.map((row,j)=>'<p>'+phases[j]+'：'+row.map((v,k)=>esc(r.players[k].name)+' #'+v).join(' · ')+'</p>').join('')+'</details>';
 if(end){const over=Math.max(r.wins,r.losses)===3;html+='<section><h2>'+(over?(r.wins===3?'团队胜利':'行动失败'):'本局结算')+'</h2>'+(host?btn(over?'again':'next',over?'再开一场':'下一局'):'等待房主')+'</section>'}}
 if(r.phase!=='lobby')html+='<section><h2>当前全部修正</h2>'+(r.phase==='result'?'<p>'+esc(rewardText(r))+'</p>':'')+['增益','减益'].map(group=>'<h3>'+group+'</h3>'+(r.mods.filter(k=>mods[k][0]===group).map(k=>'<p><b>'+mods[k][1]+'</b> · '+mods[k][2]+'</p>').join('')||'无')).join('')+'</section>';
+if(host&&r.phase!=='lobby')html+='<section>'+btn('abort','结束本场，回到准备区')+'</section>';
 const expanded=table.querySelector('details')?.open;table.innerHTML=html;if(expanded&&table.querySelector('details'))table.querySelector('details').open=true;scenes(r)}
-async function send(cmd,value){const poll=cmd==='read';if(poll){if(reading||busy)return;reading=true}else{if(busy){err.textContent='正在提交上一步操作';return}busy=true;err.textContent='正在提交…'}try{const body={...session,cmd,value,v:state?.v};if(['create','join'].includes(cmd)){body.name=document.querySelector('#name').value;body.code=document.querySelector('#code').value}
-const response=await fetch('/gang/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(response.status===204){if(err.dataset.connection){err.textContent='';delete err.dataset.connection}return}const result=await response.json();if(result.error){if(cmd==='read'&&['房间不存在','席位无效'].includes(result.error)){session=null;sessionStorage.removeItem('gang');home()}throw Error(result.error)}
+function send(cmd,value){if(cmd==='read'){if(readPromise||busy)return readPromise;readPromise=submit(cmd,value).finally(()=>readPromise=null);return readPromise}return submit(cmd,value)}
+async function submit(cmd,value){const poll=cmd==='read',clicked=state,seat=session;if(poll){reading=true}else{if(busy){err.textContent='正在提交上一步操作';return}busy=true;err.textContent='正在提交…'}try{if(!poll&&readPromise)await readPromise;if(seat!==session)return;const body={...session,cmd,value,v:state?.v,dealId:clicked?.dealId};if(['chip','ready'].includes(cmd)){Object.assign(body,{requestId:requestId(),dealId:clicked?.dealId,stage:clicked?.stage,chipEpoch:clicked?.chipEpoch,expectedChip:clicked?.players[clicked.me].chip,expectedTargetVersion:clicked?.chipVersions?.[value]||0})}if(['create','join'].includes(cmd)){body.name=document.querySelector('#name').value;body.code=document.querySelector('#code').value}
+const response=await fetch('/gang/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});if(response.status===204){if(err.dataset.connection){err.textContent='';delete err.dataset.connection}return}const result=await response.json();if(result.error){if(cmd==='read'&&['房间不存在','席位无效'].includes(result.error)){session=null;sessionStorage.removeItem('gang');localStorage.removeItem('gang-last-seat');state=null;home()}if(response.status===409){await submit('read');}throw Error(result.error)}
 if(result.token){session={token:result.token,code:result.code};sessionStorage.setItem('gang',JSON.stringify(session))}
 if(session)localStorage.setItem('gang-last-seat',JSON.stringify(session));
 if(cmd==='read' && err.dataset.connection){err.textContent='';delete err.dataset.connection}
-if(!state||result.v>state.v){if(state?.phase!==result.phase)show=false;
+if(!state||result.code!==state.code||result.v>state.v){if(state?.phase!==result.phase)show=false;
  if(state&&state.code===result.code&&state.phase==='play'&&result.phase==='play'&&state.stage===result.stage){
   const old=state.players[state.me],current=result.players[result.me];
   if(old.chip&&!current.chip&&cmd==='chip'&&Number(value)===0)actionNotice='';
@@ -139,7 +142,8 @@ if(!state||result.v>state.v){if(state?.phase!==result.phase)show=false;
  }else actionNotice='';
  state=result;render()}if(cmd!=='read')err.textContent='';}catch(e){if(e instanceof TypeError && session){err.dataset.connection='retry';err.textContent='连接中断，正在尝试恢复原座位…'}else err.textContent=e.message}finally{if(poll)reading=false;else busy=false}}
 table.onchange=e=>{if(e.target.id==='game'){const zero=e.target.value==='zero';document.querySelector('#gang-form').hidden=zero;document.querySelector('#open-zero').hidden=!zero}};
-table.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c==='share'){shareRoom().catch(e=>err.textContent=e.message);return}if(b.dataset.c==='zero'){location.assign('/circuit');return}if(b.dataset.c==='show'){show=!show;render();return}send(b.dataset.c,b.dataset.c==='chip'?Number(b.dataset.value):b.dataset.value)};
+table.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c==='share'){shareRoom().catch(e=>err.textContent=e.message);return}if(b.dataset.c==='zero'){location.assign('/circuit');return}if(b.dataset.c==='show'){show=!show;render();return}if(b.dataset.c==='abort'&&!confirm('结束当前整场比赛？保留座位和初始修正，返回准备区。'))return;send(b.dataset.c,b.dataset.c==='chip'?Number(b.dataset.value):b.dataset.value)};
+document.querySelector('header a').onclick=()=>{sessionStorage.removeItem('gang');session=null;show=false;};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&show){show=false;render()}});
 home();
 if(invitation && /^\d{6}$/.test(invitation))document.querySelector('#code').value=invitation;

@@ -1,6 +1,6 @@
 import http from 'node:http';
 import {record} from './analytics.mjs';
-import {handleGang} from './gang/handler.mjs';
+import {createGangHandler} from './gang/handler.mjs';
 import {createAvalonHandler} from './avalon/handler.mjs';
 import {readFileSync,writeFileSync,renameSync,mkdirSync,existsSync,readdirSync} from 'node:fs';
 import {randomBytes,randomInt} from 'node:crypto';
@@ -12,6 +12,7 @@ import {rulesInfo,startGame,applyAction,playerView} from './modules/rules.mjs';
 const base=new URL('./',import.meta.url),secret=()=>randomBytes(24).toString('hex'),id=()=>randomBytes(8).toString('hex');
 export function createServer({dataDir=new URL('./.data/',base)}={}) {
   const handleAvalon=createAvalonHandler(dataDir);
+  const handleGang=createGangHandler(dataDir);
   mkdirSync(dataDir,{recursive:true});const rooms=new Map(),rate=new Map();
   for(const file of readdirSync(dataDir))if(/^\d{6}\.json$/.test(file)) {
     try{const room=JSON.parse(readFileSync(new URL(file,dataDir),'utf8'));if(room.schema===1&&Date.now()-room.updated<7*86400_000)rooms.set(room.code,room);}catch{console.warn('跳过无法读取的房间文件：'+file);}

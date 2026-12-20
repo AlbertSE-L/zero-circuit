@@ -210,7 +210,7 @@ test('阿瓦隆前端：轮询进行时点击不会丢失，提交沿用点击�
   const requests=[],state={code:'123456',v:1,game:{id:'game',actionId:'round'}};
   const context={state,seat:{code:state.code,token:'test'},busy:false,readPromise:null,pendingRequest:null,draft:null,showRole:false,
     app:{querySelectorAll:()=>[]},document:{querySelector:()=>null},notice:{textContent:''},render(){},home(){},
-    crypto:webcrypto,AbortSignal,JSON,Error,TypeError,
+    crypto:{getRandomValues:a=>webcrypto.getRandomValues(a)},AbortSignal,JSON,Error,TypeError,
     fetch:async(_url,options)=>{
       const body=JSON.parse(options.body);requests.push(body);
       if(body.cmd==='read')await readGate;

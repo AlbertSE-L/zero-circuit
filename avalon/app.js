@@ -148,7 +148,8 @@ async function send(cmd,extra={}){
   }
   if(busy){notice.textContent='正在提交上一步操作，请稍候';return false}
   if(pendingRequest&&cmd!=='retry'){notice.textContent='请先重试上一操作以确认结果';return false}
-  const payload=cmd==='retry'?pendingRequest:{...seat,cmd,v:state?.v,gameId:state?.game?.id??null,actionId:state?.game?.actionId,requestId:crypto.randomUUID(),...extra};
+  const requestId=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+  const payload=cmd==='retry'?pendingRequest:{...seat,cmd,v:state?.v,gameId:state?.game?.id??null,actionId:state?.game?.actionId,requestId,...extra};
   busy=true;paintBusy();
   try{
     await readPromise;
