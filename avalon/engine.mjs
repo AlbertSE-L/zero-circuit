@@ -1,6 +1,6 @@
 // Adapted from indie-avalon game-engine.ts and game-handler.ts, MIT.
 // Transport, validation, reveal phase and safe public views are modified here.
-import {randomInt} from 'node:crypto';
+import {randomInt,randomUUID} from 'node:crypto';
 import {roles,playerRules,configure} from './config.mjs';
 
 export function shuffle(array){
@@ -16,12 +16,21 @@ export function start(room){
   if(room.phase!=='lobby' || room.players.length!==room.config.capacity)throw Error('请等所选人数全部到齐');
   room.config=configure(room.config.capacity,room.config.preset,room.config.pool);
   const pool=shuffle(room.config.pool);
+  const candidates=room.players.map((p,i)=>({id:p.id,index:i})).filter(p=>p.id!==room.lastFirstLeaderId);
+  const leader=candidates[randomInt(candidates.length)].index;
   room.players.forEach((p,i)=>{p.role=pool[i]});
   room.phase='reveal';
-  room.game={round:1,leader:randomInt(pool.length),team:[],teamVotes:{},missionVotes:{},revealed:[],rejects:0,history:[],proposals:[],winner:null,reason:''};
+  room.lastFirstLeaderId=room.players[leader].id;
+  room.receipts=[];
+  room.game={id:randomUUID(),actionId:randomUUID(),firstLeaderId:room.lastFirstLeaderId,round:1,leader,team:[],teamVotes:{},missionVotes:{},revealed:[],rejects:0,history:[],proposals:[],winner:null,reason:''};
 }
 function finish(room,winner,reason){room.phase='finished';room.game.winner=winner;room.game.reason=reason}
 export function act(room,id,cmd,value){
+  const previousPhase=room.phase;
+  applyAction(room,id,cmd,value);
+  if(room.phase!==previousPhase)room.game.actionId=randomUUID();
+}
+function applyAction(room,id,cmd,value){
   const player=room.players.find(p=>p.id===id),g=room.game;
   if(!player || !g)throw Error('对局尚未开始');
   if(cmd==='reveal'){
@@ -89,10 +98,10 @@ export function view(room,id){
     if(cue)vision.push({id:p.id,cue});
   }
   return {
-    code:room.code,v:room.v,hostId:room.hostId,phase:room.phase,config:room.config,me:id,
+    code:room.code,v:room.v,hostId:room.hostId,phase:room.phase,config:room.config,me:id,message:room.message||'',lastFirstLeaderId:room.lastFirstLeaderId||null,
     players:room.players.map(p=>({id:p.id,name:p.name,role:room.phase==='finished'||p.id===id?p.role:null})),
     vision,
-    game:g?{round:g.round,leader:g.leader,team:g.team,revealed:g.revealed,rejects:g.rejects,history:g.history,proposals:g.proposals,winner:g.winner,reason:g.reason,assassinated:g.assassinated,
+    game:g?{id:g.id,actionId:g.actionId,firstLeaderId:g.firstLeaderId,round:g.round,leader:g.leader,team:g.team,revealed:g.revealed,rejects:g.rejects,history:g.history,proposals:g.proposals,winner:g.winner,reason:g.reason,assassinated:g.assassinated,
       submitted:room.phase==='teamVote'?Object.keys(g.teamVotes):room.phase==='mission'?Object.keys(g.missionVotes):[]}:null
   };
 }

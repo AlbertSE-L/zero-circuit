@@ -2,7 +2,7 @@ const app=document.querySelector('#app'),notice=document.querySelector('#notice'
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const button=(cmd,label,value='',disabled=false)=>`<button type="button" data-cmd="${cmd}" data-value="${esc(value)}" ${disabled?'disabled':''}>${esc(label)}</button>`;
 function saved(storage,key){try{return JSON.parse(storage.getItem(key)||'null')}catch{return null}}
-let catalog,state,seat=saved(sessionStorage,'avalon-seat'),busy=false,reading=false,showRole=false,selected=[],selectionKey='',draft=null;
+let catalog,state,seat=saved(sessionStorage,'avalon-seat'),busy=false,readPromise=null,pendingRequest=null,showRole=false,selected=[],selectionKey='',draft=null;
 const invitation=new URLSearchParams(location.search).get('room');
 if(invitation && seat?.code!==invitation)seat=null;
 const phases={lobby:'准备室',reveal:'确认身份',proposal:'队长组队',teamVote:'全员投票',mission:'秘密任务',assassination:'刺杀梅林',finished:'最终揭晓'};
@@ -35,14 +35,33 @@ function home(){
 }
 function renderPrivate(){
   const me=state.players.find(p=>p.id===state.me),role=catalog.roles[me.role];
-  return `<section class="panel"><div class="split-line"><h2>我的私密身份</h2>${button('show',showRole?'盖住身份':'查看身份与视野')}</div>${showRole?`<div class="private-card ${role.side==='GOOD'?'good':'evil'}"><h3>${esc(role.name)} · ${role.side==='GOOD'?'正义':'邪恶'}</h3><p>${esc(role.description)}</p><h3>你的视野</h3>${state.vision.length?state.vision.map(v=>`<p>${esc(seatName(v.id))} · ${esc(v.cue)}</p>`).join(''):'<p>没有额外身份信息。</p>'}</div>`:'<p class="privacy">仅在自己的手机上查看。切到后台时自动盖住。</p>'}</section>`;
+  return `<section class="panel"><div class="split-line"><h2>我的私密身份</h2>${button('show',showRole?'盖住身份':'查看身份与视野')}</div>${showRole?`<div class="private-card ${role.side==='GOOD'?'good':'evil'}"><h3>${esc(role.name)} · ${role.side==='GOOD'?'正义':'邪恶'}</h3><p>${esc(role.description)}</p><h3>你的视野</h3>${state.vision.length?state.vision.map(v=>`<p>${esc(seatName(v.id))} · ${esc(v.cue)}</p>`).join(''):'<p>没有额外身份信息。</p>'}${me.role==='ASSASSIN'?(state.phase==='assassination'?assassinControls():'<p>三次任务成功后，可在此选择目标并执行刺杀。</p>'):''}</div>`:'<p class="privacy">仅在自己的手机上查看。切到后台时自动盖住。</p>'}</section>`;
+}
+function assassinControls(){
+  return `<h3>刺杀梅林</h3><div class="choices">${state.players.filter(p=>p.id!==state.me).map(p=>`<button type="button" data-cmd="target" data-value="${p.id}" class="${selected[0]===p.id?'selected':''}" aria-pressed="${selected[0]===p.id}">${esc(seatName(p.id))}</button>`).join('')}</div><div class="actions">${button('assassinate','确认刺杀','',!selected.length)}</div>`;
+}
+function waitingStatus(){
+  const r=state,g=r.game;
+  if(!g)return `已入座 ${r.players.length} / ${r.config.capacity} 人 · 还缺 ${r.config.capacity-r.players.length} 人`;
+  if(r.phase==='proposal')return '等待队长 '+esc(seatName(r.players[g.leader].id))+' 组队';
+  if(r.phase==='assassination')return '等待刺客执行刺杀';
+  if(r.phase==='finished')return '本局已结束';
+  const eligible=r.phase==='mission'?g.team:r.players.map(p=>p.id);
+  const submitted=r.phase==='reveal'?g.revealed:g.submitted;
+  const missing=eligible.filter(id=>!submitted.includes(id));
+  return `${submitted.length} / ${eligible.length} 人已${r.phase==='reveal'?'确认':'提交'} · ${missing.length?'等待 '+missing.map(id=>esc(seatName(id))).join('、'):'全员已提交'}`;
 }
 function render(){
   const r=state,g=r.game,host=r.hostId===r.me;
-  const key=r.code+'-'+g?.round+'-'+g?.proposals.length+'-'+r.phase;
+  const key=r.code+'-'+g?.id+'-'+g?.actionId+'-'+r.phase;
   if(key!==selectionKey){selected=[];selectionKey=key}
-  let html=`<div class="room-head"><div><div class="eyebrow">${esc(phases[r.phase])}</div><h1>圆桌 <span class="room-code">${r.code}</span></h1></div>${button('share','分享房间')}</div>
+  let html=`<div class="room-head"><div><div class="eyebrow">${esc(phases[r.phase])}</div><h1>圆桌 <span class="room-code">${r.code}</span></h1></div><div class="actions">${button('share','分享房间')}${button('home','返回大厅，保留座位')}</div></div>
+    <div id="submit-status" role="status" aria-live="polite"></div>
+    ${pendingRequest?`<section class="panel">上一操作未收到确认，可安全重试。${button('retry','重试上一操作')}</section>`:''}
+    ${r.message?`<p class="status-line">${esc(r.message)}</p>`:''}
+    <p class="status-line">${waitingStatus()}</p>
     <section class="panel"><p>${r.config.capacity} 人 · ${esc(catalog.presets.find(p=>p.id===r.config.preset)?.name)} · 房主 ${esc(name(r.hostId))}</p><div class="seats">${r.players.map((p,i)=>`<span class="seat ${p.id===r.me?'me':''} ${g?.leader===i?'captain':''}">${esc(seatName(p.id))}${p.id===r.me?'（我）':''}</span>`).join('')}</div>
+    ${g?.firstLeaderId?`<p>本局首发队长 ${esc(seatName(g.firstLeaderId))} · 每局随机且默认避开上一局首发</p>`:''}
     <details><summary>本桌公开角色配置</summary><p>${Object.entries(catalog.roles).filter(([key])=>r.config.pool.includes(key)).map(([key,role])=>esc(role.name)+' × '+r.config.pool.filter(v=>v===key).length).join(' · ')}</p></details></section>`;
   if(r.phase==='lobby'){
     html+=`<section class="panel"><h2>人数与版型</h2>${host?`<div id="setup">${setup(draft?.capacity||r.config.capacity,draft?.preset||r.config.preset,draft?.roles||r.config.pool)}</div>${button('configure','保存版型')}`:'<p>等待房主设置人数与版型。</p>'}<p>已加入 ${r.players.length} / ${r.config.capacity} 人</p>${host?button('start','开始发身份','',r.players.length!==r.config.capacity):'<p>等待房主开局。</p>'}</section>`;
@@ -68,40 +87,79 @@ function render(){
       else html+='<p>等待其他玩家提交。</p>';
     }else if(r.phase==='assassination'){
       html+='<p>三次任务成功。等待刺客选择梅林。</p>';
-      if(r.players.find(p=>p.id===r.me).role==='ASSASSIN')html+=`<div class="choices">${r.players.filter(p=>p.id!==r.me).map(p=>`<button type="button" data-cmd="target" data-value="${p.id}" class="${selected[0]===p.id?'selected':''}" aria-pressed="${selected[0]===p.id}">${esc(seatName(p.id))}</button>`).join('')}</div><div class="actions">${button('assassinate','确认刺杀','',!selected.length)}</div>`;
+      if(r.players.find(p=>p.id===r.me).role==='ASSASSIN')html+=showRole?'<p>请在上方私密身份面板中选择目标。</p>':button('show','查看身份并选择刺杀目标');
     }else if(r.phase==='finished'){
       html+=`<h2 class="${g.winner==='GOOD'?'success-text':'failure-text'}">${g.winner==='GOOD'?'正义阵营获胜':'邪恶阵营获胜'}</h2><p>${esc(g.reason)}</p>${g.assassinated?`<p>刺杀目标 ${esc(seatName(g.assassinated))}</p>`:''}${r.players.map(p=>`<p>${esc(seatName(p.id))} · ${esc(catalog.roles[p.role].name)}</p>`).join('')}${host?button('reset','返回准备室再开一局'):'<p>等待房主返回准备室。</p>'}`;
     }
     html+='</section>';
     html+=`<details class="panel"><summary>组队票与任务记录（${g.proposals.length} 次提案）</summary><ol class="log-list">${g.proposals.map(p=>`<li>任务 ${p.round} · 队长 ${esc(seatName(r.players[p.leader].id))} · ${p.passed?'通过':'否决'}<br>队员 ${p.team.map(id=>esc(seatName(id))).join('、')}<br>${Object.entries(p.votes).map(([id,v])=>esc(seatName(id))+' '+(v==='approve'?'赞成':'反对')).join(' / ')}</li>`).join('')}</ol>${g.history.map(h=>`<p>任务 ${h.round} ${h.passed?'成功':'失败'} · ${h.fails} 张失败票</p>`).join('')}</details>`;
   }
-  if(host && r.players.length>1)html+=`<details class="panel"><summary>房主管理</summary><div class="seat-controls"><label for="host-target">转交给</label><select id="host-target">${r.players.filter(p=>p.id!==r.me).map(p=>`<option value="${p.id}">${esc(seatName(p.id))}</option>`).join('')}</select>${button('transfer','转交房主')}</div></details>`;
-  const opened=[...app.querySelectorAll('details')].map(d=>d.open);
+  if(host)html+=`<details class="panel"><summary>房主管理</summary>${r.players.length>1?`<div class="seat-controls"><label for="host-target">选择玩家</label><select id="host-target">${r.players.filter(p=>p.id!==r.me).map(p=>`<option value="${p.id}">${esc(seatName(p.id))}</option>`).join('')}</select>${button('transfer','转交房主')}${button('kick','踢出所选玩家')}</div>`:''}<div class="actions">${g&&r.phase!=='finished'?button('abort','终止本局，返回准备室'):''}${button('rebuild','重建房间，更换房号')}</div><p>局中踢人会终止本局。重建保留当前玩家和版型，并通知所有人切换新房号。</p></details>`;
+  if(!g||r.phase==='finished')html+=`<section class="panel">${button('leave','离开房间，释放座位')}</section>`;
+  const detailsKey=d=>d.querySelector('summary')?.textContent.split('（')[0];
+  const opened=new Map([...app.querySelectorAll('details')].map(d=>[detailsKey(d),d.open]));
+  const hostTarget=document.querySelector('#host-target')?.value;
   app.innerHTML=html;
-  app.querySelectorAll('details').forEach((d,i)=>d.open=opened[i]||false);
+  app.querySelectorAll('details').forEach(d=>d.open=opened.get(detailsKey(d))||false);
+  const hostSelect=document.querySelector('#host-target');
+  if(hostSelect&&[...hostSelect.options].some(option=>option.value===hostTarget))hostSelect.value=hostTarget;
+  paintBusy();
+}
+function paintBusy(){
+  const status=document.querySelector('#submit-status');if(status)status.textContent=busy?'正在提交，请稍候…':'';
+  for(const target of app.querySelectorAll('[data-cmd]')){
+    if(['show','share'].includes(target.dataset.cmd))continue;
+    if(busy){target.dataset.busyDisabled??=String(target.disabled);target.disabled=true}
+    else if(target.dataset.busyDisabled!==undefined){target.disabled=target.dataset.busyDisabled==='true';delete target.dataset.busyDisabled}
+  }
+}
+function rememberSeat(){sessionStorage.setItem('avalon-seat',JSON.stringify(seat));localStorage.setItem('avalon-last-seat',JSON.stringify(seat));history.replaceState(null,'','?room='+seat.code)}
+function clearSeat(forget=false){
+  if(forget&&saved(localStorage,'avalon-last-seat')?.token===seat?.token)localStorage.removeItem('avalon-last-seat');
+  seat=null;state=null;pendingRequest=null;showRole=false;sessionStorage.removeItem('avalon-seat');
+}
+function returnToHall(){if(busy)return;clearSeat();location.assign('/')}
+async function perform(payload){
+  const response=await fetch('/avalon/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});
+  if(response.status===204)return;
+  const result=await response.json();
+  if(!response.ok){
+    if((response.status===403&&payload.cmd==='read')||result.error==='房间不存在'){
+      clearSeat(true);history.replaceState(null,'','/avalon/');home();
+    }else if(response.status===409){pendingRequest=null;await perform({...seat,cmd:'read'})}
+    throw Error(result.error==='席位无效'?'你已离开或被房主移出房间，请重新加入':result.error||'请求失败');
+  }
+  if(result.left){clearSeat(true);history.replaceState(null,'','/avalon/');home();return}
+  if(result.token){seat={code:result.code,token:result.token};draft=null;rememberSeat()}
+  else if(seat&&seat.code!==result.code){seat.code=result.code;rememberSeat()}
+  if(payload.cmd==='configure')draft=null;
+  if(!state||result.v>=state.v){
+    if(state?.phase!==result.phase||state?.game?.id!==result.game?.id)showRole=false;
+    if(state?.config&&JSON.stringify(state.config)!==JSON.stringify(result.config))draft=null;
+    state=result;render();
+  }
 }
 async function send(cmd,extra={}){
-  const poll=cmd==='read';
-  if(busy||reading)return;
-  if(poll)reading=true;else busy=true;
+  if(cmd==='read'){
+    if(busy||!seat)return;
+    if(readPromise)return readPromise;
+    readPromise=perform({...seat,cmd,v:state?.v}).catch(error=>{notice.textContent=error.message}).finally(()=>{readPromise=null});
+    return readPromise;
+  }
+  if(busy){notice.textContent='正在提交上一步操作，请稍候';return false}
+  if(pendingRequest&&cmd!=='retry'){notice.textContent='请先重试上一操作以确认结果';return false}
+  const payload=cmd==='retry'?pendingRequest:{...seat,cmd,v:state?.v,gameId:state?.game?.id??null,actionId:state?.game?.actionId,requestId:crypto.randomUUID(),...extra};
+  busy=true;paintBusy();
   try{
-    const response=await fetch('/avalon/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...seat,cmd,v:state?.v,...extra}),signal:AbortSignal.timeout(15000)});
-    if(response.status===204){notice.textContent='';return}
-    const result=await response.json();
-    if(!response.ok){
-      if(response.status===409){reading=false;busy=false;await send('read')}
-      if(cmd==='read' && ['房间不存在','席位无效'].includes(result.error)){seat=null;state=null;sessionStorage.removeItem('avalon-seat');home()}
-      throw Error(result.error||'请求失败');
-    }
-    if(result.token){seat={code:result.code,token:result.token};sessionStorage.setItem('avalon-seat',JSON.stringify(seat));localStorage.setItem('avalon-last-seat',JSON.stringify(seat));history.replaceState(null,'','?room='+result.code)}
-    if(!state||state.v!==result.v||state.code!==result.code){
-      if(state?.phase!==result.phase)showRole=false;
-      if(state?.config && JSON.stringify(state.config)!==JSON.stringify(result.config))draft=null;
-      state=result;render();
-    }
-    notice.textContent='';
-  }catch(error){notice.textContent=error.name==='TimeoutError'||error instanceof TypeError?'连接中断，正在尝试恢复。请保留此页面。':error.message}
-  finally{if(poll)reading=false;else busy=false}
+    await readPromise;
+    if(cmd!=='retry')payload.v=state?.v;
+    await perform(payload);pendingRequest=null;notice.textContent='操作已提交';return true;
+  }catch(error){
+    const network=error.name==='TimeoutError'||error instanceof TypeError;
+    if(network&&payload.actionId)pendingRequest=payload;
+    notice.textContent=network?'连接中断，尚未收到操作确认。可重试上一操作。':error.message;
+    return false;
+  }finally{busy=false;if(state)render();else paintBusy()}
 }
 app.addEventListener('change',event=>{
   if(!['capacity','preset'].includes(event.target.id) && !event.target.dataset.role)return;
@@ -118,28 +176,34 @@ app.addEventListener('click',async event=>{
     if(cmd==='show'){showRole=!showRole;render();return}
     if(cmd==='select'){selected=selected.includes(value)?selected.filter(id=>id!==value):[...selected,value];render();return}
     if(cmd==='target'){selected=[value];render();return}
+    if(cmd==='home'){returnToHall();return}
+    if(cmd==='retry'){await send('retry');return}
     if(cmd==='share'){
       const url=location.origin+'/avalon/?room='+state.code;
       if(navigator.share){try{await navigator.share({title:'阿瓦隆 · 圆桌 '+state.code,url});return}catch(error){if(error.name==='AbortError')return}}
       if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(url);notice.textContent='房间链接已复制';return}catch{}}
       notice.textContent='邀请链接 '+url;return;
     }
-    if(cmd==='resume'){seat=saved(localStorage,'avalon-last-seat');await send('read');return}
+    if(cmd==='resume'){seat=saved(localStorage,'avalon-last-seat');if(seat)rememberSeat();await send('read');return}
     if(cmd==='create'||cmd==='join'){
       const name=document.querySelector('#nickname').value.trim();
       if(!name)throw Error('请先填写昵称');
       const extra=cmd==='create'?configValues():{code:document.querySelector('#room-code').value.trim()};
       await send(cmd,{...extra,name});return;
     }
-    if(cmd==='configure'){await send(cmd,configValues());draft=null;return}
+    if(cmd==='configure'){if(await send(cmd,configValues()))draft=null;return}
     if(cmd==='start' && draft)throw Error('请先保存人数和版型');
-    await send(cmd,{value:cmd==='propose'?[...selected]:cmd==='assassinate'?selected[0]:cmd==='transfer'?document.querySelector('#host-target').value:value});
+    const actionValue=['transfer','kick'].includes(cmd)?document.querySelector('#host-target').value:cmd==='propose'?[...selected]:cmd==='assassinate'?selected[0]:value;
+    const confirmations={abort:'终止本局并返回准备室？所有玩家和版型将保留。',kick:'将 '+name(actionValue)+' 踢出房间？若正在对局，本局也会终止。',rebuild:'更换房号并重建房间？当前对局会终止，所有玩家和版型保留。',leave:'释放你的座位并离开房间？返回时需要重新加入。',assassinate:'确认刺杀 '+name(actionValue)+'？此操作将决定本局胜负。'};
+    if(confirmations[cmd]&&!confirm(confirmations[cmd]))return;
+    await send(cmd,{value:actionValue});
   }catch(error){notice.textContent=error.message}
 });
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(showRole){showRole=false;render()}}
   else if(seat)send('read');
 });
+document.querySelector('#hall-link').addEventListener('click',event=>{if(seat){event.preventDefault();returnToHall()}});
 try{
   const response=await fetch('/avalon/catalog');
   if(!response.ok)throw Error('无法读取版型，请刷新重试');
