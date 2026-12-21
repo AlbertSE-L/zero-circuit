@@ -89,6 +89,7 @@ export function createBladesAndRose(
       passCoin: {
         noLimit: true,
         client: false,
+        redact: true,
         move: ({ G, playerID }, to: string) =>
           run(G, { type: 'passCoin', playerId: toPlayerId(playerID), to }),
       },
@@ -96,6 +97,7 @@ export function createBladesAndRose(
       resolveMagicTargets: {
         noLimit: true,
         client: false,
+        redact: true,
         move: ({ G, playerID }, targets: string[]) =>
           run(G, { type: 'resolveMagicTargets', playerId: toPlayerId(playerID), targets }),
       },
@@ -103,6 +105,7 @@ export function createBladesAndRose(
       chooseGoLast: {
         noLimit: true,
         client: false,
+        redact: true,
         move: ({ G, playerID }) =>
           run(G, { type: 'chooseGoLast', playerId: toPlayerId(playerID) }),
       },
@@ -110,6 +113,7 @@ export function createBladesAndRose(
       playCard: {
         noLimit: true,
         client: false,
+        redact: true,
         move: ({ G, playerID }, cardId: string) =>
           run(G, { type: 'playCard', playerId: toPlayerId(playerID), cardId }),
       },
@@ -118,12 +122,14 @@ export function createBladesAndRose(
       playRandom: {
         noLimit: true,
         client: false,
+        redact: true,
         move: ({ G, playerID }) => run(G, { type: 'playRandom', playerId: toPlayerId(playerID) }),
       },
 
       passTurn: {
         noLimit: true,
         client: false,
+        redact: true,
         move: ({ G, playerID }) => run(G, { type: 'passTurn', playerId: toPlayerId(playerID) }),
       },
 
@@ -131,6 +137,7 @@ export function createBladesAndRose(
       pickPreShuffleTarget: {
         noLimit: true,
         client: false,
+        redact: true,
         move: ({ G, playerID }, targetId: string) =>
           run(G, {
             type: 'pickPreShuffleTarget',
@@ -142,6 +149,7 @@ export function createBladesAndRose(
       resolveRedraw: {
         noLimit: true,
         client: false,
+        redact: true,
         move: ({ G, playerID }, targetId?: string) =>
           run(G, { type: 'resolveRedraw', playerId: toPlayerId(playerID), targetId }),
       },

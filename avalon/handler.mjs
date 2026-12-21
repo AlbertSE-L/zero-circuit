@@ -1,18 +1,19 @@
+import {policy,watchRooms,makeLimiter} from '../limits.mjs';
 import {randomBytes,randomInt,randomUUID} from 'node:crypto';
 import {mkdirSync,readdirSync,readFileSync,writeFileSync,renameSync} from 'node:fs';
 import {record} from '../analytics.mjs';
 import {catalog,configure} from './config.mjs';
 import {start,act,view} from './engine.mjs';
 
-export function createAvalonHandler(dataDir){
-  const saves=new URL('./avalon/',dataDir),rooms=new Map(),rates=new Map();
+export function createAvalonHandler(dataDir,sweeps=[],allow=makeLimiter()){
+  const saves=new URL('./avalon/',dataDir),rooms=new Map();
   mkdirSync(saves,{recursive:true});
   for(const file of readdirSync(saves)){
     if(!/^\d{6}\.json$/.test(file))continue;
     try{
       const room=JSON.parse(readFileSync(new URL(file,saves),'utf8'));
       const storageCode=room.storageCode||room.code;
-      if(storageCode+'.json'===file && Date.now()-room.updated<7*86400_000){
+      if(storageCode+'.json'===file){
         if(room.game){
           room.game.id??=randomUUID();room.game.actionId??=randomUUID();
           // Old saves lack firstLeaderId. The first recorded proposal is reliable;
@@ -26,7 +27,8 @@ export function createAvalonHandler(dataDir){
       }
     }catch{console.warn('跳过无法读取的阿瓦隆存档')}
   }
-  function commit(room){
+watchRooms(rooms,saves,sweeps);
+function commit(room){
     room.updated=Date.now();
     const storageCode=room.storageCode||room.code;
     const temporary=new URL(storageCode+'.tmp',saves);
@@ -50,11 +52,6 @@ export function createAvalonHandler(dataDir){
       if(path==='/avalon/catalog' && req.method==='GET')return json(200,catalog);
       if(path!=='/avalon/room' || req.method!=='POST')return json(404,{error:'页面不存在'});
       if(req.headers.origin && req.headers.origin!==(process.env.RENDER_EXTERNAL_URL||'http://'+req.headers.host))return json(403,{error:'拒绝跨站请求'});
-      const now=Date.now();
-      for(const [ip,limit] of rates)if(now-limit.at>60000)rates.delete(ip);
-      const ip=req.socket.remoteAddress;
-      if(!rates.has(ip))rates.set(ip,{at:now,count:0});
-      if(++rates.get(ip).count>1200)return json(429,{error:'操作过于频繁'});
       let raw='';for await(const part of req){raw+=part;if(raw.length>8192)throw Error('请求过大')}
       const body=JSON.parse(raw);
       if(!body || typeof body!=='object' || Array.isArray(body))throw Error('请求格式错误');
@@ -65,7 +62,8 @@ export function createAvalonHandler(dataDir){
       };
       let room,player;
       if(body.cmd==='create'){
-        if(rooms.size>=100)throw Error('房间数已达上限');
+        if(!allow(req,res,true))return;
+        if(rooms.size>=policy.roomsPerGame)throw Error('房间数已达上限');
         const code=newCode();
         player=newPlayer();
         room={code,v:0,phase:'lobby',players:[player],hostId:player.id,game:null,config:configure(body.capacity,body.preset,body.roles)};

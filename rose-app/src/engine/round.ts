@@ -61,13 +61,13 @@ export function resolveReveal(state: GameState): void {
   }
 
   if (outcome === 'sacrifice') {
-    cards.forEach((c) => {
+    display.forEach((c) => {
       if (isWhiteRoseCard(c)) state.zones.whiteRose.push(c);
       else if (hasBudIcon(c)) state.zones.sacrifice.push(c);
       else state.zones.ghosts.push(c); // 幽魂回流版图旁
     });
   } else if (outcome === 'slain') {
-    cards.forEach((c) => {
+    display.forEach((c) => {
       if (isBladeCard(c)) state.zones.blade.push(c);
       else if (hasBudIcon(c)) state.zones.death.push(c);
       else state.zones.ghosts.push(c);

@@ -1,3 +1,4 @@
+import {makeLimiter,clientIp} from './limits.mjs';
 import http from 'node:http';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -6,8 +7,12 @@ import {createServer} from './server.mjs';
 // Keep existing game routes intact. White Rose shares the same origin for Socket.IO.
 const roseApi = /^\/(?:games|socket\.io|new-room|room-info|room-name|room-skills|room-start|room-host|spectate|account|seat-claim|active-game|reset-room)(?:\/|$)/;
 export function createGateway({rosePort=8791,dataDir}={}){
-  const legacy=createServer(dataDir?{dataDir}:{});
+  const allow=makeLimiter();
+  const legacy=createServer({dataDir,allow});
   const proxy=(req,res)=>{
+    if(!allow(req,res))return;
+    if(new URL(req.url,'http://local').pathname==='/new-room'&&!allow(req,res,true))return;
+    req.headers['x-forwarded-for']=clientIp(req);
     const upstream=http.request({hostname:'127.0.0.1',port:rosePort,path:req.url,method:req.method,headers:req.headers},reply=>{
       res.writeHead(reply.statusCode,reply.headers);reply.pipe(res);
     });

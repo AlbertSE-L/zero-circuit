@@ -1,3 +1,4 @@
+import { saveSession } from './session';
 /**
  * 玩家账号（UID 身份）。
  *
@@ -84,6 +85,7 @@ export function saveAccount(account: LocalAccount): void {
 
 /** 退出登录：只清本机身份，服务器上的账号与座位绑定都不动 */
 export function clearAccount(): void {
+  saveSession('');
   try {
     window.localStorage.removeItem(ACCOUNT_KEY);
   } catch {
@@ -166,7 +168,7 @@ async function postAccount(path: string, body: unknown): Promise<LocalAccount> {
     throw new Error('连接账号服务器失败，请确认已运行 npm run dev:server');
   }
   const data = (await response.json().catch(() => null)) as
-    | { uid?: string; username?: string; error?: string; token?: string; expiresAt?: number }
+    | { uid?: string; session?: string; username?: string; error?: string; token?: string; expiresAt?: number }
     | null;
   if (!response.ok) throw new Error(data?.error ?? `账号操作失败（HTTP ${response.status}）`);
   if (!data?.uid) throw new Error('服务器未返回 UID');
@@ -177,6 +179,7 @@ async function postAccount(path: string, body: unknown): Promise<LocalAccount> {
     kind,
     username: typeof data.username === 'string' ? data.username : undefined,
   };
+  saveSession(data.session ?? '');
   saveAccount(account);
   // dev 账号：顺带保存解锁热座调试的授权
   if (kind === 'dev' && typeof data.token === 'string' && typeof data.expiresAt === 'number') {

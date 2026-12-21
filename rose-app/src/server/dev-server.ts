@@ -25,7 +25,8 @@
  * 账号表落盘在 data/accounts.json（可用环境变量 BLADES_ACCOUNTS_FILE 覆盖），跨重启保留；
  * 房间与对局仍只在进程内存里（watch 重启即清空，测试者重新进房间号即可）。
  */
-import { randomBytes, randomInt } from 'node:crypto';
+import policy from '../../../policy.json';
+import { createHmac, timingSafeEqual, randomBytes, randomInt } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -137,6 +138,25 @@ function allDistributions(): Distribution[] {
 // 官方配比（'blades-and-rose'，按人数取官方值）+ 全部自定义配比变体
 const games = [getBladesAndRose(null), ...allDistributions().map((d) => getBladesAndRose(d))];
 
+// Recovery tickets expire with the in-memory room bindings on restart.
+const signingKey = randomBytes(32);
+function signature(uid: string, until: string) {
+  return createHmac('sha256', signingKey).update(uid + ':' + until).digest('hex');
+}
+function ticket(uid: string) {
+  const until = String(Date.now() + policy.retentionDays * 86400000);
+  return until + '.' + signature(uid, until);
+}
+function authorized(uid: string, value: string) {
+  const [until, mac] = value.split('.');
+  return /^\d{13}$/.test(until) && Number(until) > Date.now() && /^[a-f0-9]{64}$/.test(mac || '') &&
+    timingSafeEqual(Buffer.from(signature(uid, until)), Buffer.from(mac));
+}
+
+// Only seat-claim may initialise a match. Socket sync must never deal private cards.
+for (const game of games) {
+  game.validateSetupData = data => data && typeof data === 'object' && 'loadout' in data ? undefined : '请从大厅入座';
+}
 const server = Server({ games, origins: ORIGINS });
 
 /**
@@ -155,8 +175,17 @@ function hardenSeatTable(): void {
   const db = server.db as unknown as {
     createMatch(matchID: string, opts: { metadata?: { players?: Record<string, unknown> } }): unknown;
   };
+  // InMemory.fetch returns a fresh envelope. Never sync unfiltered initial roles.
+  const store = server.db as unknown as {fetch(id:string, opts:object):Record<string, unknown>};
+  const fetchMatch = store.fetch.bind(store);
+  store.fetch = (id, opts) => {
+    const data = fetchMatch(id, opts);
+    delete data.initialState;
+    return data;
+  };
   const createMatch = db.createMatch.bind(db);
   db.createMatch = (matchID, opts) => {
+    if (!roomExtras.has(matchID)) return;
     const players = opts?.metadata?.players;
     if (players) opts.metadata!.players = Object.assign(Object.create(null), players);
     return createMatch(matchID, opts);
@@ -437,6 +466,7 @@ function newCredential(): string {
 function roomExtra(matchID: string) {
   let extra = roomExtras.get(matchID);
   if (!extra) {
+    if (!issuedRoomCodes.has(matchID)) throw Object.assign(new Error('房间不存在或已过期'), {status:404});
     extra = {
       name: `房间 ${matchID}`,
       started: false,
@@ -646,7 +676,8 @@ function resolveHostSeat(matchID: string, players: Record<string, SeatMeta>): st
  */
 function registerRoomApi(): void {
   server.router.post('/new-room', koaBody(), async (ctx) => {
-    if (!rateAllow(ctx, 'new-room', 20)) return;
+    if (!rateAllow(ctx, 'new-room', policy.createsPerMinute)) return;
+    if (roomExtras.size >= policy.roomsPerGame) ctx.throw(429, '房间数已达上限');
     const body = ctx.request.body as { name?: unknown } | undefined;
     const name = typeof body?.name === 'string' ? body.name.trim().slice(0, 24) : '';
     const code = newRoomCode();
@@ -657,7 +688,7 @@ function registerRoomApi(): void {
   });
 
   server.router.get('/room-info/:matchID', async (ctx) => {
-    if (!rateAllow(ctx, 'room-info', 300)) return;
+    if (!rateAllow(ctx, 'room-info', 600)) return;
     const matchID = ctx.params.matchID;
     const players = await fetchSeatMeta(matchID);
     const extra = roomExtras.get(matchID);
@@ -673,7 +704,7 @@ function registerRoomApi(): void {
     // 带 ?uid= 时告诉调用方「本 UID 在这个房间绑定的座位」（只回自己的，不泄露他人 UID）
     const uid = typeof ctx.query.uid === 'string' && uidKind(ctx.query.uid) ? ctx.query.uid : null;
     let mySeat: string | null = null;
-    if (uid && extra) {
+    if (uid && authorized(uid, ctx.get('X-Rose-Session')) && extra) {
       for (const [seat, boundUid] of extra.uids) {
         // 只认自有座位键：原型链键不能出现在结果里
         if (boundUid === uid && seatMetaOf(seats, seat) !== undefined) mySeat = seat;
@@ -874,6 +905,7 @@ function registerRoomApi(): void {
       ctx.throw(400, 'matchID, spectatorID and name are required');
       return;
     }
+    if (!roomExtras.has(matchID)) ctx.throw(404, '房间不存在或已过期');
     roomExtra(matchID).spectators.set(spectatorID, { name, lastSeen: Date.now() });
     ctx.body = { ok: true };
   });
@@ -889,9 +921,10 @@ function registerRoomApi(): void {
  */
 function registerAccountApi(): void {
   server.router.post('/account/guest', koaBody(), async (ctx) => {
-    if (!rateAllow(ctx, 'guest', 20)) return;
+    if (!rateAllow(ctx, 'guest', 40)) return;
     try {
-      ctx.body = { uid: accounts.allocateGuestUid(), kind: 'guest' };
+      const uid = accounts.allocateGuestUid();
+      ctx.body = { uid, session: ticket(uid), kind: 'guest' };
     } catch (error) {
       console.warn('[accounts] 游客发号失败：', error);
       ctx.throw(500, '无法分配游客 UID');
@@ -909,7 +942,7 @@ function registerAccountApi(): void {
   /** dev 账号的注册 / 登录响应：附带解锁热座调试的 token */
   const devAuthResponse = (record: { uid: string; username: string }) => {
     const { token, expiresAt } = devTokens.issue(record.uid);
-    return { uid: record.uid, username: record.username, kind: 'dev', token, expiresAt };
+    return { uid: record.uid, session: ticket(record.uid), username: record.username, kind: 'dev', token, expiresAt };
   };
 
   server.router.post('/account/register', koaBody(), async (ctx) => {
@@ -921,7 +954,7 @@ function registerAccountApi(): void {
       ctx.body = { error: result.error };
       return;
     }
-    ctx.body = { uid: result.record.uid, username: result.record.username, kind: 'account' };
+    ctx.body = { uid: result.record.uid, session: ticket(result.record.uid), username: result.record.username, kind: 'account' };
   });
 
   server.router.post('/account/login', koaBody(), async (ctx) => {
@@ -937,7 +970,7 @@ function registerAccountApi(): void {
       ctx.body = devAuthResponse(result.record);
       return;
     }
-    ctx.body = { uid: result.record.uid, username: result.record.username, kind: 'account' };
+    ctx.body = { uid: result.record.uid, session: ticket(result.record.uid), username: result.record.username, kind: 'account' };
   });
 
   /**
@@ -1004,6 +1037,7 @@ function registerAccountApi(): void {
       | {
           matchID?: unknown;
           playerID?: unknown;
+          autoSeat?: boolean;
           uid?: unknown;
           playerName?: unknown;
           credentials?: unknown;
@@ -1013,7 +1047,7 @@ function registerAccountApi(): void {
         }
       | undefined;
     const matchID = typeof body?.matchID === 'string' ? body.matchID : null;
-    const playerID = typeof body?.playerID === 'string' ? body.playerID : null;
+    let playerID = typeof body?.playerID === 'string' ? body.playerID : null;
     const uid = typeof body?.uid === 'string' ? body.uid : null;
     const playerName = typeof body?.playerName === 'string' ? body.playerName.trim().slice(0, 24) : '';
     const credentials = typeof body?.credentials === 'string' ? body.credentials : null;
@@ -1024,6 +1058,8 @@ function registerAccountApi(): void {
       return;
     }
 
+    if (!authorized(uid, ctx.get('X-Rose-Session'))) ctx.throw(401, '身份已失效，请刷新或重新登录');
+    if (!roomExtras.has(matchID)) ctx.throw(404, '房间不存在或已过期');
     let { metadata } = await server.db.fetch(matchID, { metadata: true });
     const extra = roomExtra(matchID);
 
@@ -1060,6 +1096,13 @@ function registerAccountApi(): void {
     }
     const players = metadata.players as unknown as Record<string, SeatMeta>;
 
+    if (body?.autoSeat) {
+      const seats = Object.keys(players);
+      const bound = seats.find(id => extra.uids.get(id) === uid && players[id]?.name);
+      const available = bound ?? seats.find(id => !players[id]?.name);
+      if (!available) { ctx.status = 409; ctx.body = {error:'座位已满，请再次进入观战'}; return; }
+      playerID = available;
+    }
     const decision = decideSeatClaim({ players, uids: extra.uids, seat: playerID, uid, credentials });
     if (decision.kind === 'error') {
       ctx.status = decision.status;
@@ -1073,6 +1116,8 @@ function registerAccountApi(): void {
       // 空座位入座：写名字 + 生成凭据；断线 / 托管记录归零
       seat.name = playerName || `玩家 ${Number(playerID) + 1}`;
       seat.credentials = newCredential();
+      // The socket confirms presence. Abandoned HTTP claims must also expire.
+      seat.isConnected = false;
       const record = seatPresence(extra, playerID);
       record.offlineSince = null;
       record.ai = false;
@@ -1089,6 +1134,7 @@ function registerAccountApi(): void {
   server.router.get('/active-game', async (ctx) => {
     if (!rateAllow(ctx, 'active-game', 60)) return;
     const uid = typeof ctx.query.uid === 'string' ? ctx.query.uid : '';
+    if (!authorized(uid, ctx.get('X-Rose-Session'))) ctx.throw(401, '身份已失效，请重新登录');
     if (!uidKind(uid)) {
       ctx.throw(400, 'uid 非法');
       return;
@@ -1339,21 +1385,21 @@ async function sweepRooms(): Promise<void> {
     }
 
     // 3) 空房间留存与到期销毁
-    if (inProgress) {
-      extra.emptySince = null; // 对局进行中：等玩家回来，不销毁
-    } else if (hasPresentSeated(players)) {
+    if (hasPresentSeated(players)) {
       extra.emptySince = null;
     } else {
+      const retainMs = inProgress ? policy.retentionDays * 86400000 : RETAIN_EMPTY_MS;
       if (extra.emptySince === null) {
         extra.emptySince = now;
-        console.log(`房间 ${matchID} 已空置，留存 ${RETAIN_EMPTY_MS / 1000} 秒等待重新进入`);
+        console.log(`房间 ${matchID} 已空置，留存 ${retainMs / 1000} 秒等待重新进入`);
       }
       // 房里已无对局（如全员断线被释放、房主重开后没回来）：复位开局状态与房主，等人回来重新推得
       if (!players) resetEmptyRoomState(extra);
-      if (now - extra.emptySince >= RETAIN_EMPTY_MS) {
+      if (now - extra.emptySince >= retainMs) {
         roomExtras.delete(matchID);
+        issuedRoomCodes.delete(matchID);
         if (players) await server.db.wipe(matchID);
-        console.log(`房间 ${matchID} 空置超过 ${RETAIN_EMPTY_MS / 1000} 秒，已销毁（房间码失效）`);
+        console.log(`房间 ${matchID} 空置超过 ${retainMs / 1000} 秒，已销毁（房间码失效）`);
         continue;
       }
     }

@@ -1,26 +1,14 @@
+import { sessionHeaders } from './session';
 /**
  * 联机房间的凭据、席位与观战流程。
  *
- * 认证走 boardgame.io 的 lobby 接口：
- *   - `join` 由玩家自己调用，服务器为该座位生成 playerCredentials 并写入房间元数据；
- *     一旦房间里有任意玩家带凭据，之后所有连接与动作都必须携带与座位匹配的凭据，
- *     因此冒用他人座位会被服务器拒绝。
- *   - 凭据按 (game, 房间, 座位) 存在浏览器 localStorage，刷新 / 重连直接复用。
- *   - 座位上已有名字时 join 返回 409：本地有凭据说明是自己此前加入的（视为重连），
- *     否则提示换一个座位。
- *
- * 有了玩家 UID（见 account.ts）后，带 uid 的入座改走自定义端点 `/seat-claim`：
- * 服务器按「座位 → UID」绑定判定能否入座，并保证带自己的 UID 能收回自己的座位
- * （即便本机凭据丢了）；不带 uid 时保持原来的内置 join 流程（降级路径）。
- *
+ * 入座和恢复统一走带身份凭证的 seat-claim。
  * 房间层面的其余信息（房间码、房间名、开局状态、房主、座位占用、观战者）走开发服务器的自定义端点，
  * 见 src/server/dev-server.ts 的 registerRoomApi。房主与座位号无关：创建者即房主，可转移；
  * 房主离座 / 断线超过宽限期未回来时，服务器顺位给最小已入座座位。
  */
-import { Client } from 'boardgame.io/client';
-import { SocketIO } from 'boardgame.io/multiplayer';
 import type { Distribution, SkillLoadout } from '../engine';
-import { gameNameOf, getBladesAndRose } from './game';
+import { gameNameOf } from './game';
 
 /** 与 src/server/dev-server.ts 的 PORT 保持一致（仅开发模式使用） */
 export const ROOM_SERVER_PORT = 8000;
@@ -105,7 +93,7 @@ export function spectatorId(): string {
 async function postJson(url: string, body: unknown): Promise<Response> {
   return fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { ...sessionHeaders(), 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
 }
@@ -151,7 +139,7 @@ export async function newRoomCode(name?: string): Promise<string> {
 /** 读取房间信息（是否存在、名称、座位占用、观战者）；带 uid 时可拿到「本 UID 绑定的座位」 */
 export async function fetchRoomInfo(room: string, uid?: string | null): Promise<RoomInfo> {
   const query = uid ? `?uid=${encodeURIComponent(uid)}` : '';
-  const response = await fetch(`${serverBase()}/room-info/${encodeURIComponent(room)}${query}`);
+  const response = await fetch(`${serverBase()}/room-info/${encodeURIComponent(room)}${query}`, {headers: sessionHeaders()});
   if (!response.ok) throw new Error(`获取房间信息失败（HTTP ${response.status}）`);
   return (await response.json()) as RoomInfo;
 }
@@ -171,7 +159,8 @@ export interface ActiveGame {
 
 /** 查询该 UID 有没有进行中的对局；没有则返回 null */
 export async function fetchActiveGame(uid: string): Promise<ActiveGame | null> {
-  const response = await fetch(`${serverBase()}/active-game?uid=${encodeURIComponent(uid)}`);
+  const response = await fetch(`${serverBase()}/active-game?uid=${encodeURIComponent(uid)}`, {headers: sessionHeaders()});
+  if (response.status === 401) throw new Error('身份已失效');
   if (!response.ok) throw new Error(`查询进行中的对局失败（HTTP ${response.status}）`);
   const data = (await response.json()) as { game?: ActiveGame | null };
   return data.game ?? null;
@@ -179,13 +168,14 @@ export async function fetchActiveGame(uid: string): Promise<ActiveGame | null> {
 
 /** 一次认领请求的结果：no-match 表示房间还不存在（调用方先建房再重试） */
 type ClaimOutcome =
-  | { kind: 'claimed'; credentials: string }
+  | { kind: 'claimed'; seat: string; credentials: string }
   | { kind: 'no-match' }
   | { kind: 'conflict'; message: string }
   | { kind: 'error'; message: string };
 
 /** 用 UID 认领座位的单次请求（不带建房重试） */
 async function claimSeatOnce(opts: {
+  autoSeat?: boolean;
   room: string;
   seat: string;
   uid: string;
@@ -200,6 +190,7 @@ async function claimSeatOnce(opts: {
     response = await postJson(`${serverBase()}/seat-claim`, {
       matchID: opts.room,
       playerID: opts.seat,
+      autoSeat: opts.autoSeat,
       uid: opts.uid,
       playerName: opts.playerName,
       credentials: opts.credentials ?? undefined,
@@ -210,7 +201,7 @@ async function claimSeatOnce(opts: {
     return { kind: 'error', message: '连接房间服务器失败，请确认已运行 npm run dev:server' };
   }
   const data = (await response.json().catch(() => null)) as
-    | { playerCredentials?: string; error?: string; code?: string }
+    | { playerID?: string; playerCredentials?: string; error?: string; code?: string }
     | null;
   if (response.status === 404 && data?.code === 'no-match') return { kind: 'no-match' };
   if (response.status === 403 || response.status === 409) {
@@ -220,7 +211,7 @@ async function claimSeatOnce(opts: {
     return { kind: 'error', message: data?.error ?? `认领座位失败（HTTP ${response.status}）` };
   }
   if (!data?.playerCredentials) return { kind: 'error', message: '服务器未返回座位凭据' };
-  return { kind: 'claimed', credentials: data.playerCredentials };
+  return { kind: 'claimed', seat: data.playerID ?? opts.seat, credentials: data.playerCredentials };
 }
 
 /**
@@ -237,11 +228,7 @@ export async function claimSeat(opts: {
 }): Promise<string> {
   const gameName = gameNameOf(opts.override);
   const existing = loadCredentials(gameName, opts.room, opts.seat);
-  let outcome = await claimSeatOnce({ ...opts, credentials: existing, gameName });
-  if (outcome.kind === 'no-match') {
-    await createRoom(opts.room, opts.count, opts.override);
-    outcome = await claimSeatOnce({ ...opts, credentials: existing, gameName });
-  }
+  const outcome = await claimSeatOnce({ ...opts, credentials: existing, gameName });
   if (outcome.kind === 'claimed') {
     saveCredentials(gameName, opts.room, opts.seat, outcome.credentials);
     return outcome.credentials;
@@ -334,53 +321,12 @@ export async function spectateHeartbeat(room: string, name: string): Promise<voi
 
 // ---------------------------------------------------------------- 席位
 
-/**
- * 房间不存在时先建房：用一次不带凭据的连接触发服务器自动创建（与自动建房语义一致），
- * 随后立刻断开，再走 join 流程。
- */
-export function createRoom(
-  room: string,
-  count: number,
-  override: Partial<Distribution> | null,
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const client = Client({
-      game: getBladesAndRose(override),
-      numPlayers: count,
-      multiplayer: SocketIO({ server: serverBase() }),
-      playerID: '0',
-      matchID: room,
-    });
-    let settled = false;
-    const timer = window.setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      client.stop();
-      reject(new Error('连接房间服务器超时，请确认已运行 npm run dev:server'));
-    }, 5000);
-    const check = () => {
-      if (settled) return; // 已超时/已完成：终止自旋，避免定时器链永久空转
-      if (client.getState() !== null) {
-        settled = true;
-        window.clearTimeout(timer);
-        client.stop();
-        resolve();
-      } else {
-        window.setTimeout(check, 50);
-      }
-    };
-    client.start();
-    check();
-  });
-}
-
 export interface JoinOptions {
   room: string;
   seat: string;
   count: number;
   override: Partial<Distribution> | null;
   nickname: string;
-  /** 玩家 UID：带 uid 时走 /seat-claim（可凭 UID 收回自己的座位）；不带则走内置 join（降级路径） */
   uid?: string | null;
 }
 
@@ -393,45 +339,18 @@ export async function joinRoom({
   nickname,
   uid,
 }: JoinOptions): Promise<string> {
-  const gameName = gameNameOf(override);
+  if (!uid) throw new Error('请等待身份验证后再入座');
+  return claimSeat({room,seat,count,override,playerName:nickname,uid});
+}
 
-  // 有 UID：走 /seat-claim —— 服务器按「座位 → UID」绑定判定，能收回自己的座位
-  if (uid) {
-    const existing = loadCredentials(gameName, room, seat);
-    let outcome = await claimSeatOnce({ room, seat, uid, playerName: nickname, credentials: existing, count, gameName });
-    if (outcome.kind === 'no-match') {
-      await createRoom(room, count, override);
-      outcome = await claimSeatOnce({ room, seat, uid, playerName: nickname, credentials: existing, count, gameName });
-    }
-    if (outcome.kind === 'claimed') {
-      saveCredentials(gameName, room, seat, outcome.credentials);
-      return outcome.credentials;
-    }
-    // 冲突（座位被他人占用 / 本地凭据已失效）时绝不返回旧凭据：
-    // 旧凭据连上去只会 unauthorized 静默失败，直接把服务器的冲突文案抛给界面提示换座位
-    throw new Error(outcome.kind === 'no-match' ? '房间创建失败，请重试' : outcome.message);
-  }
-
-  const joinUrl = `${serverBase()}/games/${encodeURIComponent(gameName)}/${encodeURIComponent(room)}/join`;
-  const joinBody = { playerID: seat, playerName: nickname };
-
-  let response = await postJson(joinUrl, joinBody);
-  if (response.status === 404) {
-    await createRoom(room, count, override);
-    response = await postJson(joinUrl, joinBody);
-  }
-  if (response.status === 409) {
-    const existing = loadCredentials(gameName, room, seat);
-    if (existing) return existing; // 自己此前加入过：视为重连
-    throw new Error(`座位 ${Number(seat) + 1} 已被占用，请换一个座位`);
-  }
-  if (!response.ok) {
-    throw new Error(`加入座位失败（HTTP ${response.status}）`);
-  }
-  const data = (await response.json()) as { playerCredentials?: string };
-  if (!data.playerCredentials) throw new Error('服务器未返回座位凭据');
-  saveCredentials(gameName, room, seat, data.playerCredentials);
-  return data.playerCredentials;
+export async function takeAvailableSeat(opts: JoinOptions) {
+  if (!opts.uid) throw new Error('请等待身份验证后再入座');
+  const gameName = gameNameOf(opts.override);
+  const outcome = await claimSeatOnce({...opts, uid:opts.uid, autoSeat:true,
+    playerName:opts.nickname, credentials:null, gameName});
+  if (outcome.kind !== 'claimed') throw new Error(outcome.kind==='no-match'?'房间已失效':outcome.message);
+  saveCredentials(gameName,opts.room,outcome.seat,outcome.credentials);
+  return outcome;
 }
 
 /** 离座（换座或腾出座位给观战者）：释放该座位的名字与凭据 */

@@ -37,10 +37,8 @@ export interface SetupOptions {
   loadout?: SkillLoadout;
 }
 
-let cardSeq = 0;
-function cardId(prefix: string): string {
-  cardSeq += 1;
-  return `${prefix}#${cardSeq}`;
+function cardId(_prefix: string): string {
+  return globalThis.crypto.getRandomValues(new Uint32Array(4)).join('-');
 }
 
 /** 生成一张新的幽魂牌（卡牌 id 全局唯一） */

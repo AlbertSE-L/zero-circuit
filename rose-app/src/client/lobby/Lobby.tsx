@@ -14,9 +14,8 @@ import { LoadoutChips, loadoutSummary } from '../LoadoutChips';
 import { PLAYER_COUNTS, isOfficialDistribution } from '../distribution';
 import { type LocalAccount } from '../account';
 import {
-  createRoom,
   fetchRoomInfo,
-  joinRoom,
+  takeAvailableSeat,
   loadNickname,
   newRoomCode,
   saveNickname,
@@ -33,6 +32,7 @@ export function Lobby({
   devLocked,
   onLoadoutChange,
   onAccountChange,
+  onContinue,
   onResume,
   onPick,
 }: {
@@ -52,6 +52,7 @@ export function Lobby({
   onLoadoutChange: (loadout: SkillLoadout) => void;
   onAccountChange: (account: LocalAccount | null) => void;
   /** 注册 / 登录成功：查一查该 UID 有没有进行中的对局，有就拉回 */
+  onContinue?: (account: LocalAccount) => void;
   onResume: (account: LocalAccount) => void;
   onPick: (
     count: number,
@@ -97,7 +98,6 @@ export function Lobby({
       let target = roomName;
       if (createNew) {
         target = await newRoomCode(roomTitle.trim());
-        await createRoom(target, count, override);
         setRoom(target);
       }
       const info = await fetchRoomInfo(target, account?.uid ?? null);
@@ -116,7 +116,7 @@ export function Lobby({
         onPick(count, distribution, null, target, null, nick); // 座位已满：进观战席
         return;
       }
-      const credentials = await joinRoom({
+      const assigned = await takeAvailableSeat({
         room: target,
         seat: targetSeat,
         count,
@@ -124,7 +124,7 @@ export function Lobby({
         nickname: nick,
         uid: account?.uid ?? null,
       });
-      onPick(count, distribution, targetSeat, target, credentials, nick);
+      onPick(count, distribution, assigned.seat, target, assigned.credentials, nick);
     } catch (joinFailure) {
       setJoinError((joinFailure as Error).message);
     } finally {
@@ -148,6 +148,7 @@ export function Lobby({
             : '创建或加入房间，把链接发给其他玩家即可联机对局。'}
         </p>
       </header>
+      {account && onContinue && <button type="button" onClick={() => onContinue(account)}>继续上局</button>}
       <AccountBar account={account} devLocked={devLocked} onAccountChange={onAccountChange} onResume={onResume} />
       <div className="actions">
         <span className="dim">你的昵称：</span>

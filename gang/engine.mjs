@@ -56,6 +56,7 @@ export function act(r,i,cmd,value){
  if(value&&owner>=0&&owner!==i){if(r.mods.includes('lock'))throw Error('请等待持有人退回');r.chips[owner]=0}
   r.events??=[];
  const who=r.players[i].name, action=!value?'退回了 '+old:value&&owner>=0?'从 '+r.players[owner].name+' 手中抢走了 '+value:'从桌面拿起了 '+value;
+ if(r.events.length>=200)r.events.splice(0,r.events.length-199);
  r.events.push({stage:r.stage,text:who+' '+action+' 号牌力筹码'+(old&&value?'，原 '+old+' 号退回桌面':'')});
  r.chips[i]=value;r.ready=[];r.chipEpoch=(r.chipEpoch||0)+1;
  r.chipVersions??=Array(r.players.length+1).fill(0);if(old)r.chipVersions[old]++;if(value)r.chipVersions[value]++;return;

@@ -1,10 +1,11 @@
+import {policy,watchRooms,makeLimiter} from '../limits.mjs';
 
 import {randomBytes,randomInt,randomUUID} from 'node:crypto';
 import {readFileSync, mkdirSync, readdirSync, writeFileSync, renameSync} from 'node:fs';
 import {record} from '../analytics.mjs';
 import {act,deal,view,mods} from './engine.mjs';
 const html=readFileSync(new URL('./index.html',import.meta.url));
-export function createGangHandler(dataDir=new URL('../.data/',import.meta.url)){
+export function createGangHandler(dataDir=new URL('../.data/',import.meta.url),sweeps=[],allow=makeLimiter()){
 const rooms=new Map(),saves=new URL('gang/',dataDir);
 mkdirSync(saves,{recursive:true});
 for (const file of readdirSync(saves)) {
@@ -16,7 +17,9 @@ for (const file of readdirSync(saves)) {
     rooms.set(room.code, room);
   }catch{console.warn('跳过无法读取的帮派存档：'+file)}
 }
-function commit(room) {
+watchRooms(rooms,saves,sweeps);
+function commit(room){
+  room.updated=Date.now();
   const temp = new URL(room.code+'.tmp', saves);
   writeFileSync(temp, JSON.stringify(room), {mode:0o600});
   renameSync(temp,new URL(room.code+'.json',saves));
@@ -33,7 +36,10 @@ return async function handleGang(req,res,path){
  const b=JSON.parse(raw), player=()=>{const name=String(b.name||'').trim().slice(0,16);if(!name)throw Error('请输入昵称');return {name,token:randomBytes(24).toString('hex')}};
  let r=rooms.get(b.code),i=r?.players.findIndex(p=>p.token===b.token)??-1;
  if(r && b.cmd!=='read')r=structuredClone(r);
- if(b.cmd==='create'){let code;do{code=String(randomInt(100000,1000000))}while(rooms.has(code));r={code,v:0,players:[player()],phase:'lobby',wins:0,losses:0,mods:[]};i=0}
+ if(b.cmd==='create'){
+   if(!allow(req,res,true))return;
+   if(rooms.size>=policy.roomsPerGame)throw Error('房间数已达上限');
+   let code;do{code=String(randomInt(100000,1000000))}while(rooms.has(code));r={code,v:0,players:[player()],phase:'lobby',wins:0,losses:0,mods:[]};i=0}
  else if(!r)throw Error('房间不存在');
  else if(b.cmd==='join'){if(r.phase!=='lobby'||r.players.length>=6)throw Error('无法入座');const p=player();if(r.players.some(x=>x.name===p.name))throw Error('昵称重复');i=r.players.push(p)-1}
  else {if(i<0)throw Error('席位无效');if(b.cmd==='read'){if(b.v===r.v){res.writeHead(204,{'Cache-Control':'no-store'});return res.end()}return json(view(r,i))}
@@ -51,7 +57,7 @@ return async function handleGang(req,res,path){
  if(b.cmd==='undo'){if(r.phase!=='lobby'||!r.undo?.length)throw Error('没有可撤销修正');r.mods=r.undo.pop()}
  else if(['mod','random'].includes(b.cmd)){
  if(b.cmd==='random'){const pool=Object.keys(mods).filter(k=>mods[k][0]===b.value&&!r.mods.includes(k));if(!pool.length)throw Error('该组已选满');b.value=pool[randomInt(pool.length)]}
- if(r.phase!=='lobby'||!Object.hasOwn(mods,b.value))throw Error('配置无效');r.undo??=[];r.undo.push([...r.mods]);r.mods=r.mods.includes(b.value)?r.mods.filter(k=>k!==b.value):[...r.mods,b.value]}
+ if(r.phase!=='lobby'||!Object.hasOwn(mods,b.value))throw Error('配置无效');r.undo??=[];r.undo.push([...r.mods]);if(r.undo.length>100)r.undo.shift();r.mods=r.mods.includes(b.value)?r.mods.filter(k=>k!==b.value):[...r.mods,b.value]}
  else if(b.cmd==='start'){if(r.phase!=='lobby'||r.players.length<3)throw Error('需要 3–6 人');r.initialMods=[...r.mods];deal(r)}
  else if(b.cmd==='next'){if(r.phase!=='result'||Math.max(r.wins,r.losses)>=3)throw Error('无法继续');deal(r)}
  else if(b.cmd==='again'||b.cmd==='abort'){if(b.cmd==='again'&&(r.phase!=='result'||Math.max(r.wins,r.losses)!==3))throw Error('比赛未结束');if(b.cmd==='abort'&&r.phase==='lobby')throw Error('当前未开局');r.mods=[...(r.initialMods||r.mods)];r.undo=[];Object.assign(r,{phase:'lobby',dealId:randomUUID(),chipEpoch:0,wins:0,losses:0,hands:null,board:null,history:[],chips:[],ready:[],events:[],stage:0})}

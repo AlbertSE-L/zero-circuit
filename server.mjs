@@ -1,3 +1,4 @@
+import {policy,watchRooms,makeLimiter} from './limits.mjs';
 import http from 'node:http';
 import {record} from './analytics.mjs';
 import {createGangHandler} from './gang/handler.mjs';
@@ -10,19 +11,22 @@ import challenges from './modules/challenges.mjs';
 import skills from './modules/skills.mjs';
 import {rulesInfo,startGame,applyAction,playerView} from './modules/rules.mjs';
 const base=new URL('./',import.meta.url),secret=()=>randomBytes(24).toString('hex'),id=()=>randomBytes(8).toString('hex');
-export function createServer({dataDir=new URL('./.data/',base)}={}) {
-  const handleAvalon=createAvalonHandler(dataDir);
-  const handleGang=createGangHandler(dataDir);
-  mkdirSync(dataDir,{recursive:true});const rooms=new Map(),rate=new Map();
+export function createServer({dataDir=new URL('./.data/',base),allow=makeLimiter()}={}) {
+  const sweeps=[];
+  const handleAvalon=createAvalonHandler(dataDir,sweeps,allow);
+  const handleGang=createGangHandler(dataDir,sweeps,allow);
+  mkdirSync(dataDir,{recursive:true});const rooms=new Map();
   for(const file of readdirSync(dataDir))if(/^\d{6}\.json$/.test(file)) {
-    try{const room=JSON.parse(readFileSync(new URL(file,dataDir),'utf8'));if(room.schema===1&&Date.now()-room.updated<7*86400_000)rooms.set(room.code,room);}catch{console.warn('跳过无法读取的房间文件：'+file);}
+    try{const room=JSON.parse(readFileSync(new URL(file,dataDir),'utf8'));if(room.schema===1&&room.code+'.json'===file)rooms.set(room.code,room);}catch{console.warn('跳过无法读取的房间文件：'+file);}
   }
+  watchRooms(rooms,dataDir,sweeps);
   const persist=r=>{r.updated=Date.now();const tmp=new URL(r.code+'.tmp',dataDir),dest=new URL(r.code+'.json',dataDir);writeFileSync(tmp,JSON.stringify(r),{mode:0o600});renameSync(tmp,dest);rooms.set(r.code,r);};
   const send=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value));};
   const server=http.createServer(async(req,res)=>{
     try {
       const url=new URL(req.url,'http://local');
       if(url.pathname==='/healthz')return send(res,200,{ok:true});
+      if(!allow(req,res))return;
       if(url.pathname==='/avalon'){res.writeHead(302,{Location:'/avalon/'});return res.end()}
       if(url.pathname.startsWith('/avalon/'))return handleAvalon(req,res,url.pathname);
       if(url.pathname.startsWith('/gang/'))return handleGang(req,res,url.pathname);
@@ -34,7 +38,6 @@ export function createServer({dataDir=new URL('./.data/',base)}={}) {
       }
       const expectedOrigin=process.env.RENDER_EXTERNAL_URL || `http://${req.headers.host}`;
       if(req.headers.origin && req.headers.origin!==expectedOrigin)return send(res,403,{error:'拒绝跨站请求'});
-      const now=Date.now(),ip=req.socket.remoteAddress;let limit=rate.get(ip);if(!limit||now-limit.time>60000)rate.set(ip,limit={time:now,n:0});if(++limit.n>1200)return send(res,429,{error:'请求过多，稍后再试'});
       if(req.method==='GET'&&url.pathname==='/api/catalog')return send(res,200,{rules:rulesInfo,challenges,skills:skills.map(({id,name,description,target})=>({id,name,description,target})),addresses:process.env.RENDER_EXTERNAL_URL?[]:addresses(server.address()?.port||8790)});
       let body={};if(req.method==='POST'){
         if(!req.headers['content-type']?.startsWith('application/json'))return send(res,415,{error:'需要 JSON 请求'});
@@ -45,7 +48,8 @@ export function createServer({dataDir=new URL('./.data/',base)}={}) {
       const nameOf=x=>{if(typeof x!=='string'||!x.trim()||x.trim().length>16)throw new Error('昵称需要 1–16 个字符');return x.trim();};
       function configure(r){const c=challenges.find(c=>c.id===body.challengeId);if(!c)throw new Error('关卡不存在');const n=Number(body.capacity);if(!Number.isInteger(n)||n<2||n>5||n<r.players.length)throw new Error('房间人数需为 2–5，且不能小于已加入人数');r.capacity=n;r.challengeId=c.id;}
       if(req.method==='POST'&&url.pathname==='/api/rooms'){
-        if(rooms.size>=100)throw new Error('房间数已达上限');let code;do{code=String(randomInt(100000,1000000));}while(rooms.has(code));
+        if(!allow(req,res,true))return;
+        if(rooms.size>=policy.roomsPerGame)throw new Error('房间数已达上限');let code;do{code=String(randomInt(100000,1000000));}while(rooms.has(code));
         const player={id:id(),token:secret(),name:nameOf(body.name)},room={schema:1,code,hostId:player.id,players:[player],game:null,version:1};configure(room);persist(room);record(req,res,'create','circuit',code,player.name);return send(res,201,{token:player.token,room:playerView(room,player.id)});
       }
       const m=url.pathname.match(/^\/api\/rooms\/(\d{6})(?:\/(join|start|action|reset|configure|kick|transfer|referee))?$/);if(!m)return send(res,404,{error:'接口不存在'});
@@ -80,7 +84,7 @@ export function createServer({dataDir=new URL('./.data/',base)}={}) {
     }catch(e){console.error(e.code?e.message:'');send(res,e.code?500:400,{error:e.code?'本机保存失败，操作未提交，请检查磁盘权限与空间':e.message});}
   });
   server.requestTimeout=15000;server.headersTimeout=10000;
-  const timer=setInterval(()=>{for(const[k,v]of rate)if(Date.now()-v.time>60000)rate.delete(k);},60000);timer.unref();server.on('close',()=>clearInterval(timer));return server;
+  const timer=setInterval(()=>{for(const sweep of sweeps)sweep();},60000);timer.unref();server.on('close',()=>clearInterval(timer));return server;
 }
 function addresses(port){return Object.entries(networkInterfaces()).flatMap(([name,items])=>items.filter(i=>i.family==='IPv4'&&!i.internal&&!i.address.startsWith('169.254.')&&!/vmware|virtualbox|vEthernet|loopback|tap|wintun/i.test(name)).map(i=>({name,url:`http://${i.address}:${port}`})));}
 if(process.argv[1]===fileURLToPath(import.meta.url)){

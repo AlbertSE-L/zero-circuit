@@ -17,6 +17,7 @@ import { Board } from './board/Board';
 import {
   devCheck,
   ensureGuestAccount,
+  clearAccount,
   loadAccount,
   loadDevToken,
   type LocalAccount,
@@ -278,12 +279,12 @@ export function App() {
   }, [setup.room, setup.inGame, roomInfo, setup.count]);
 
   /**
-   * 用 UID 拉回「进行中的对局」：查到就自动进入房间继续游戏（回主页、登录成功后都会尝试）。
+   * 玩家主动选择继续上局后，验证身份并恢复座位。
    * 无法识别配比 / 座位已被别人占走 / 房间已被清空时不进入，留在大厅并给出提示。
    */
   async function resumeActiveGame(uid: string): Promise<void> {
     const game: ActiveGame | null = await fetchActiveGame(uid);
-    if (game === null) return;
+    if (game === null) { setLobbyNotice('暂无进行中的对局'); return; }
     const distribution = distributionOfGameName(game.gameName);
     const count = game.numPlayers;
     if (distribution === undefined) {
@@ -321,7 +322,7 @@ export function App() {
 
   /**
    * 启动检查（只跑一次）：确保本机有玩家身份（没有就领一个游客 UID），
-   * 并在「主页」状态下尝试拉回进行中的对局；完成后放行大厅渲染。
+   * 检查身份并提示可继续的对局；完成后放行大厅渲染。
    */
   const bootChecked = useRef(false);
   useEffect(() => {
@@ -339,14 +340,22 @@ export function App() {
         }
       }
       if (!alive) return;
-      if (!needsResumeCheck || current === null) {
+      if (current === null) {
         setCheckingGame(false);
         return;
       }
       try {
-        await resumeActiveGame(current.uid);
+        const pending = await fetchActiveGame(current.uid);
+        if (alive && pending && needsResumeCheck) setLobbyNotice('有未完成的对局，可选择继续游戏。');
       } catch (error) {
-        if (alive) setLobbyNotice(`自动进入进行中的对局失败：${(error as Error).message}`);
+        if (!alive) return;
+        if ((error as Error).message === '身份已失效') {
+          clearAccount();
+          setAccount(null);
+          if (current.kind !== 'guest') setLobbyNotice('登录已失效，请重新登录原账号恢复座位。');
+          try { setAccount(await ensureGuestAccount()); }
+          catch { setLobbyNotice('身份更新失败，请刷新重试。'); }
+        } else setLobbyNotice((error as Error).message);
       } finally {
         if (alive) setCheckingGame(false);
       }
@@ -465,7 +474,7 @@ export function App() {
         <div className="panel">
           <h2>正在检测进行中的对局…</h2>
           <p className="dim">
-            如果你的账号有未打完的对局，会自动进入房间继续；没有就留在大厅。（同时复核开发者授权）
+            正在检查玩家身份，进入大厅后可手动继续对局。
           </p>
         </div>
       </>
@@ -487,9 +496,10 @@ export function App() {
         onAccountChange={setAccount}
         onResume={(next) => {
           setAccount(next);
-          void resumeActiveGame(next.uid).catch((error) =>
-            setLobbyNotice((error as Error).message),
-          );
+          setLobbyNotice('登录成功，可选择继续上局。');
+        }}
+        onContinue={(next) => {
+          void resumeActiveGame(next.uid).catch(error => setLobbyNotice(error.message));
         }}
         onPick={(count, distribution, seat, room, credentials, nickname) => {
           if (room === null && !hotseatAllowed) return; // 热座未解锁时防御性拦截

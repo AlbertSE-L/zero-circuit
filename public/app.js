@@ -135,4 +135,12 @@ function bindBoard(host){root.querySelectorAll('[data-tile]').forEach(el=>el.onc
 const act=type=>mutate('action',{action:{type,ownId,targetId}});button('pair',()=>act('pair'));button('beacon',()=>act('beacon'));button('solo',()=>act('solo'));button('skill',()=>act('skill'));button('pass',()=>act('pass'));button('reset',()=>mutate('reset'));button('abort',async()=>{if(confirm('确定中止？本局线路和进度将被清除，玩家保留。'))await mutate('reset');});}
 function hideSecrets(){if(revealed||privateShown){revealed=privateShown=false;ownId=null;if(view?.game)render();}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hideSecrets();else refresh();});window.addEventListener('blur',hideSecrets);
-try{catalog=await api('/catalog','GET',null,null);const invitation=new URLSearchParams(location.search).get('room');let saved;try{saved=JSON.parse(localStorage.getItem(storageKey)||'null');}catch{localStorage.removeItem(storageKey);}if(saved?.token&&saved?.code&&(!invitation||invitation===saved.code)){session=saved;await refresh();if(session)poll=setInterval(()=>{if(!document.hidden)refresh()},2200);}else home();}catch(err){root.innerHTML='<section class="panel"><h2>暂时无法连接行动台</h2><p>请确认主持电脑的服务正在运行，再刷新页面。</p></section>';errorMessage(err);}
+try{catalog=await api('/catalog','GET',null,null);const invitation=new URLSearchParams(location.search).get('room');let saved;try{saved=JSON.parse(localStorage.getItem(storageKey)||'null');}catch{localStorage.removeItem(storageKey);}if(saved?.token&&saved?.code&&invitation===saved.code){session=saved;await refresh();if(session)poll=setInterval(()=>{if(!document.hidden)refresh()},2200);}else {
+  home();
+  if(!invitation&&saved?.token&&/^\d{6}$/.test(saved.code)){
+    const resume=document.createElement('button');
+    resume.textContent='继续上局 '+saved.code;
+    resume.onclick=()=>location.assign('/?room='+saved.code);
+    root.prepend(resume);
+  }
+}}catch(err){root.innerHTML='<section class="panel"><h2>暂时无法连接行动台</h2><p>请确认主持电脑的服务正在运行，再刷新页面。</p></section>';errorMessage(err);}
