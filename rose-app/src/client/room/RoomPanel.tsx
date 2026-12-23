@@ -112,10 +112,8 @@ export function RoomPanel({
         观战席（{info.spectators.length}）
         {info.spectators.length > 0 ? `：${info.spectators.join('、')}` : '：暂无观战者'}
       </p>
-      <p className="dim">
-        技能组：<strong>{info.skillset?.name ?? '初版'}</strong>
-        {isHost && !started ? '（房主可修改；所有玩家无需刷新，牌桌会实时同步）' : ''}
-      </p>
+      <details className="room-skills">
+        <summary>技能组 · {info.skillset?.name ?? '初版'}{isHost && !started ? '（可修改）' : ''}</summary>
       {roomLoadout && <LoadoutChips loadout={roomLoadout} />}
       {isHost && !started && (
         <div className="actions">
@@ -145,6 +143,7 @@ export function RoomPanel({
           <LoadoutChips loadout={pickedPreset.loadout} />
         </div>
       )}
+      </details>
       {confirmSkill !== null && (
         <div className="modal-mask" onClick={() => setConfirmSkill(null)}>
           <div

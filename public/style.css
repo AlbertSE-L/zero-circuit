@@ -111,3 +111,26 @@ body::before {
 @keyframes discharge {to{clip-path:inset(0 88% 0 0);opacity:.45}}
 @keyframes scanline {from{clip-path:inset(0 50%)}to{clip-path:inset(0)}}
 }
+
+header{position:relative;padding:14px 20px}
+.prefs{position:relative;margin:0}.prefs summary{min-height:44px;display:flex;align-items:center;color:#ffe560}
+.prefs[open]{padding:8px 14px;background:#29242f;border:1px solid #766574;border-radius:6px}
+.prefs select,.prefs .rim-switch,.admin summary{min-height:44px}
+.hero{padding:26px 0;gap:20px}.hero h1{margin:10px 0}.hero .circuit{height:150px}
+.room-head{padding:12px 0;gap:8px}.room-head h1{font-size:24px;margin:6px 0}.room-head button{min-height:44px}
+.rack:has(.target){outline:2px solid #ffe560}
+@media(max-width:700px){
+header .logo{font-size:17px}header .logo span{display:none}
+.hero{padding:16px 0 12px}.hero .circuit,.hero p{display:none}.hero h1{font-size:30px}
+.room-head .actions{display:flex;flex-direction:row;flex-wrap:wrap}.room-head .actions button{width:auto;flex:auto;padding:7px;font-size:13px}
+.stat{padding:8px}.stats{margin:8px 0}.turnbar{margin:8px 0}
+}
+
+.prefs{padding:0;border:0}.prefs summary{padding:0 8px}
+header .logo{min-height:44px;display:flex;align-items:center}
+@media(max-width:700px){
+.room-head{display:block;padding:8px 0}.room-head .actions{margin-top:10px}
+.room-head .eyebrow{display:inline-block}.room-head h1{display:inline-block;margin-left:8px;font-size:18px}
+.room-head .connection{display:none}.room-head .room-code{font-size:20px}
+.grid>.panel{padding:16px}
+}

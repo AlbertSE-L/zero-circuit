@@ -27,10 +27,10 @@ function configValues(){
   return {capacity,preset,roles};
 }
 function home(){
-  app.innerHTML=`<div class="intro"><div class="eyebrow">04 / AVALON</div><h1>阿瓦隆 · 圆桌行动</h1><p>身份、组队、投票、任务和刺杀，全程由网页法官主持。</p></div>
+  app.innerHTML=`<div class="intro"><div class="eyebrow">✧　THE ROUND TABLE　✧</div><h1>阿瓦隆 · 圆桌行动</h1><p>身份、组队、投票、任务和刺杀，全程由网页法官主持。</p></div>
     <section class="panel"><label class="label" for="nickname">你的昵称</label><input id="nickname" maxlength="16" autocomplete="nickname">
     <h2>召集圆桌</h2><div id="setup">${setup()}</div>${button('create','创建房间')}
-    <details><summary>加入朋友的房间</summary><label class="label" for="room-code">六位房间号</label><input id="room-code" inputmode="numeric" maxlength="6" value="${esc(/^\d{6}$/.test(invitation)?invitation:'')}">${button('join','加入房间')}</details>
+    <details ${invitation?'open':''}><summary>加入朋友的房间</summary><label class="label" for="room-code">六位房间号</label><input id="room-code" inputmode="numeric" maxlength="6" value="${esc(/^\d{6}$/.test(invitation)?invitation:'')}">${button('join','加入房间')}</details>
     ${saved(localStorage,'avalon-last-seat')?button('resume','恢复最近座位'):''}</section>`;
 }
 function renderPrivate(){
@@ -55,20 +55,22 @@ function render(){
   const r=state,g=r.game,host=r.hostId===r.me;
   const key=r.code+'-'+g?.id+'-'+g?.actionId+'-'+r.phase;
   if(key!==selectionKey){selected=[];selectionKey=key}
-  let html=`<div class="room-head"><div><div class="eyebrow">${esc(phases[r.phase])}</div><h1>圆桌 <span class="room-code">${r.code}</span></h1></div><div class="actions">${button('share','分享房间')}${button('home','返回大厅，保留座位')}</div></div>
+  let html=`<div class="room-head"><div><div class="eyebrow">${esc(phases[r.phase])}</div><h1>圆桌 <span class="room-code">${r.code}</span></h1></div><div class="actions">${button('share','分享房间')}${button('home','回大厅 · 保留座位')}</div></div>
     <div id="submit-status" role="status" aria-live="polite"></div>
     ${pendingRequest?`<section class="panel">上一操作未收到确认，可安全重试。${button('retry','重试上一操作')}</section>`:''}
     ${r.message?`<p class="status-line">${esc(r.message)}</p>`:''}
     <p class="status-line">${waitingStatus()}</p>
-    <section class="panel"><p>${r.config.capacity} 人 · ${esc(catalog.presets.find(p=>p.id===r.config.preset)?.name)} · 房主 ${esc(name(r.hostId))}</p><div class="seats">${r.players.map((p,i)=>`<span class="seat ${p.id===r.me?'me':''} ${g?.leader===i?'captain':''}">${esc(seatName(p.id))}${p.id===r.me?'（我）':''}</span>`).join('')}</div>
+`;
+  const roster=`<section class="panel"><p>${r.config.capacity} 人 · ${esc(catalog.presets.find(p=>p.id===r.config.preset)?.name)} · 房主 ${esc(name(r.hostId))}</p><div class="seats ${g&&r.players.length<=7&&r.players.every(p=>Array.from(p.name).length<=6)?'round seats-'+r.players.length:''}">${r.players.map((p,i)=>`<span class="seat ${p.id===r.me?'me':''} ${g?.leader===i?'captain':''}">${esc(seatName(p.id))}${p.id===r.me?'（我）':''}</span>`).join('')}</div>
     ${g?.firstLeaderId?`<p>本局首发队长 ${esc(seatName(g.firstLeaderId))} · 每局随机且默认避开上一局首发</p>`:''}
     <details><summary>本桌公开角色配置</summary><p>${Object.entries(catalog.roles).filter(([key])=>r.config.pool.includes(key)).map(([key,role])=>esc(role.name)+' × '+r.config.pool.filter(v=>v===key).length).join(' · ')}</p></details></section>`;
   if(r.phase==='lobby'){
+    html+=roster;
     html+=`<section class="panel"><h2>人数与版型</h2>${host?`<div id="setup">${setup(draft?.capacity||r.config.capacity,draft?.preset||r.config.preset,draft?.roles||r.config.pool)}</div>${button('configure','保存版型')}`:'<p>等待房主设置人数与版型。</p>'}<p>已加入 ${r.players.length} / ${r.config.capacity} 人</p>${host?button('start','开始发身份','',r.players.length!==r.config.capacity):'<p>等待房主开局。</p>'}</section>`;
   }else{
     const rule=catalog.playerRules[r.config.capacity];
-    html+=`<section class="panel"><div class="mission-track">${rule.missions.map((size,i)=>{const done=g.history[i];return `<div class="mission-stop ${done?(done.passed?'passed':'failed'):i===g.round-1?'current':''}">任务 ${i+1} · ${size} 人<br>${done?(done.passed?'成功':'失败')+' / '+done.fails+' 张失败票':r.config.capacity>=7&&i===3?'需两张失败票':'一张失败票即失败'}</div>`}).join('')}</div><p>正义成功 ${g.history.filter(h=>h.passed).length} / 3 · 任务失败 ${g.history.filter(h=>!h.passed).length} / 3 · 连续否决 ${g.rejects} / 5</p></section>`;
-    html+=renderPrivate();
+    const track=`<section class="panel"><div class="mission-track">${rule.missions.map((size,i)=>{const done=g.history[i];return `<div class="mission-stop ${done?(done.passed?'passed':'failed'):i===g.round-1?'current':''}"><b>第 ${i+1} 轮</b><strong>${size} 人</strong>${done?(done.passed?'成功':'失败')+' / '+done.fails+' 张失败票':r.config.capacity>=7&&i===3?'需两败票':'一票即败'}</div>`}).join('')}</div><p>正义成功 ${g.history.filter(h=>h.passed).length} / 3 · 任务失败 ${g.history.filter(h=>!h.passed).length} / 3 · 连续否决 ${g.rejects} / 5</p></section>`;
+    if(r.phase==='reveal'||r.phase==='assassination')html+=renderPrivate();
     html+=`<section class="panel"><h2>${esc(phases[r.phase])}</h2>`;
     if(r.phase==='reveal'){
       html+=`<p>查看并记住自己的身份和视野，${g.revealed.length} / ${r.players.length} 人已确认。</p>${button('reveal',g.revealed.includes(r.me)?'已确认，等待队友':'我已记住身份与视野','',g.revealed.includes(r.me))}`;
@@ -92,6 +94,8 @@ function render(){
       html+=`<h2 class="${g.winner==='GOOD'?'success-text':'failure-text'}">${g.winner==='GOOD'?'正义阵营获胜':'邪恶阵营获胜'}</h2><p>${esc(g.reason)}</p>${g.assassinated?`<p>刺杀目标 ${esc(seatName(g.assassinated))}</p>`:''}${r.players.map(p=>`<p>${esc(seatName(p.id))} · ${esc(catalog.roles[p.role].name)}</p>`).join('')}${host?button('reset','返回准备室再开一局'):'<p>等待房主返回准备室。</p>'}`;
     }
     html+='</section>';
+    if(r.phase!=='reveal'&&r.phase!=='assassination')html+=renderPrivate();
+    html+=track+roster;
     html+=`<details class="panel"><summary>组队票与任务记录（${g.proposals.length} 次提案）</summary><ol class="log-list">${g.proposals.map(p=>`<li>任务 ${p.round} · 队长 ${esc(seatName(r.players[p.leader].id))} · ${p.passed?'通过':'否决'}<br>队员 ${p.team.map(id=>esc(seatName(id))).join('、')}<br>${Object.entries(p.votes).map(([id,v])=>esc(seatName(id))+' '+(v==='approve'?'赞成':'反对')).join(' / ')}</li>`).join('')}</ol>${g.history.map(h=>`<p>任务 ${h.round} ${h.passed?'成功':'失败'} · ${h.fails} 张失败票</p>`).join('')}</details>`;
   }
   if(host)html+=`<details class="panel"><summary>房主管理</summary>${r.players.length>1?`<div class="seat-controls"><label for="host-target">选择玩家</label><select id="host-target">${r.players.filter(p=>p.id!==r.me).map(p=>`<option value="${p.id}">${esc(seatName(p.id))}</option>`).join('')}</select>${button('transfer','转交房主')}${button('kick','踢出所选玩家')}</div>`:''}<div class="actions">${g&&r.phase!=='finished'?button('abort','终止本局，返回准备室'):''}${button('rebuild','重建房间，更换房号')}</div><p>局中踢人会终止本局。重建保留当前玩家和版型，并通知所有人切换新房号。</p></details>`;

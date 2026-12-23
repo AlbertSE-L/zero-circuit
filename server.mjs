@@ -31,7 +31,12 @@ export function createServer({dataDir=new URL('./.data/',base),allow=makeLimiter
       if(url.pathname.startsWith('/avalon/'))return handleAvalon(req,res,url.pathname);
       if(url.pathname.startsWith('/gang/'))return handleGang(req,res,url.pathname);
       if(!url.pathname.startsWith('/api/')){
-        const paths={'/':[url.searchParams.has('room')?'public/index.html':'public/hub.html','text/html'],'/circuit':['public/index.html','text/html'],'/music.js':['public/music.js','text/javascript'],'/app.js':['public/app.js','text/javascript'],'/style.css':['public/style.css','text/css']};
+        const paths={'/':[url.searchParams.has('room')?'public/index.html':'public/hub.html','text/html'],'/circuit':['public/index.html','text/html'],'/themes.js':['public/themes.js','text/javascript'],'/hub.css':['public/hub.css','text/css'],'/music.js':['public/music.js','text/javascript'],'/app.js':['public/app.js','text/javascript'],'/style.css':['public/style.css','text/css']};
+        if(/^\/jewel-[0-3]-v1\.webp$/.test(url.pathname)){
+          const data=readFileSync(new URL('public'+url.pathname,base));
+          res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public,max-age=31536000,immutable'});
+          return res.end(data);
+        }
         const item=paths[url.pathname];if(req.method!=='GET'||!item)return send(res,404,{error:'页面不存在'});
         if(item[1]==='text/html')record(req,res,'visit',item[0]==='public/hub.html'?'hub':'circuit');
         res.writeHead(200,{'Content-Type':item[1]+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'"});return res.end(readFileSync(new URL(item[0],base)));

@@ -22,7 +22,7 @@ test('帮派：3–6 人发牌不重复、无声筹码不会泄漏持有人',()=
 
 test('帮派前端：轮询中点击仍提交，保留点击阶段并兼容局域网 HTTP',async()=>{
   const html=readFileSync(new URL('../gang/index.html',import.meta.url),'utf8');
-  const source=html.slice(html.indexOf('function send(cmd'),html.indexOf('table.onchange='));
+  const source=html.slice(html.indexOf('function send(cmd'),html.indexOf('table.onclick='));
   let resolveRead;const gate=new Promise(resolve=>resolveRead=resolve),requests=[];
   const initial={code:'123456',v:1,phase:'play',stage:0,dealId:'deal-1',chipEpoch:0,ready:[],players:[{chip:0}],me:0,chipVersions:[0,0]};
   const context={state:initial,session:{code:initial.code,token:'seat'},busy:false,reading:false,readPromise:null,show:false,

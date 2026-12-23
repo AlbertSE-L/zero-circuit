@@ -22,7 +22,51 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
 @keyframes salute{from{transform:translateY(22px);opacity:.2}}
 @keyframes blackout{from{clip-path:inset(0 95% 0 0)}}
 }
-</style><main><header><a href="/" style="color:#ffe16a">← 游戏大厅</a><br><small>THE NIGHT SHIFT　/　合作推理</small><h1>桌边行动台</h1>选择行动，召集队友。</header><button id="audio-opt" type="button">音效：开</button><aside id="scene" hidden aria-live="polite"><article><small id="scene-label"></small><div class="emblem" aria-hidden="true"></div><h2></h2><p></p><button id="advance-scene">继续</button></article></aside><div id="err" role="status"></div><div id="table"></div><details><summary>桌边规则</summary>3–6 人，每人两张底牌。四轮公共牌依次为 0、3、4、5 张。数字表示相对牌力强度，1 最弱，数字越大越强；可拿走别人的筹码，原持有人回到待选。不得透露牌面或暗示具体实力。原版在全员各持一枚时结束本轮。本桌保留全员确认：拿齐后仍可调整，改筹会清除确认，全员确认后才推进。白、黄、橙、红四轮各用一组新筹码，前三轮只作线索，最后只按红色筹码验牌。修正项是本作自定义玩法。最终按河牌轮筹码顺序摊牌，七张中选最佳五张，同牌型比踢脚，完全平手可互换。排对一局开一座金库，排错响一次警报，五局三胜提前结束。 <a style="color:#ffe16a" href="https://www.thamesandkosmos.com/manuals/full/683887_TheGang_Manual-Web_051624.pdf" target="_blank" rel="noopener">原版规则书</a></details></main><script type="module">
+
+:root{--gold:#e7c481;--edge:#514430}
+body{background:radial-gradient(ellipse at 50% 0,#2b2418,transparent 55vh),#0c0c0e;color:#eee9df;font:15px/1.55 system-ui;min-height:100vh}
+main{padding:0 clamp(12px,4vw,24px) 50px}
+header{background:none;border:0;box-shadow:none;margin:0;padding:8px 0 14px}
+.top,.score,.tools{display:flex;align-items:center;justify-content:space-between;gap:6px}
+a,small,.picks,.action-status{color:var(--gold)}a{text-decoration:none}.top small{letter-spacing:.18em;font:12px Georgia}
+h1,h2,h3{color:#f5e3bb;font-family:Georgia,SimSun,serif;letter-spacing:.04em}
+h1{text-align:center;font-size:26px;margin:9px 0 0}h2{font-size:20px}h3,p{margin:9px 0}
+section,#scene article{padding:15px;background:linear-gradient(135deg,#211e19,#131316);border:1px solid var(--edge);border-radius:10px;box-shadow:0 5px 18px #0004;margin:0 0 12px;overflow-wrap:anywhere}
+button,input{min-height:44px;color:#eed39b;background:#171614;border:1px solid #796342;margin:3px;padding:8px 11px;font-size:14px}
+input{display:block;background:#100f0e;color:white;max-width:100%;font-size:16px}
+button:is([data-c=create],[data-c=start],[data-c=ready],[data-c=next],[data-c=again],#advance-scene),button.on{background:linear-gradient(120deg,#efdaa3,#d1a153);color:#15110a;font-weight:700}
+.entry input,.entry button,button[data-c=start],button[data-c=mod]{width:100%;margin:6px 0}
+.entry label{margin-top:14px}.entry{padding:22px}.entry h2{margin:12px 0}
+.brief{font-size:14px}.brief button{float:right;margin:-5px 0 0}.score{clear:both;margin:10px 0;padding:9px 0;border-block:1px solid var(--edge);font-size:16px}
+.score b{color:var(--gold);letter-spacing:3px}.score span+span b{color:#fe8079}
+.tools{border:none;padding:0;flex-wrap:wrap;margin:8px 0}.tools button{flex:auto;margin:0;padding:6px}
+details{padding:0 10px;border-top:1px solid var(--edge);margin:8px 0}summary{cursor:pointer;padding:12px 0;color:var(--gold)}
+[data-key=增益] summary,[data-c=random][data-value=增益]{color:#a5d9bf}
+[data-key=减益] summary,[data-c=abort],[data-c=random][data-value=减益]{color:#ff9f93}
+button[data-c=mod]{text-align:left}.felt{background:radial-gradient(ellipse,#32302b,#131313);text-align:center}
+b.card,.back{display:inline-grid;place-items:center;background:#fff8e8;border:1px solid #cdbb93;width:min(15vw,59px);height:min(20vw,78px);margin:2px;padding:0;vertical-align:middle;border-radius:5px;font:700 clamp(16px,4vw,20px) Georgia,serif;box-shadow:0 3px 5px #0006}
+.back{background:repeating-linear-gradient(45deg,#382e1d 0 2px,#191817 2px 6px);box-shadow:inset 0 0 0 3px #151414}
+.hand h2{display:inline-block;margin-right:9px}.chip{border:3px dashed #b08b50;box-shadow:0 0 0 2px #4c3921,inset 0 0 0 2px #171511;border-radius:26px;min-height:48px;overflow-wrap:anywhere;max-width:100%}
+.chip.on{opacity:1}.action-notice,#err{background:#292016;color:#ffe2aa;border-color:var(--gold)}
+#scene:not([hidden]){background:#090805ee}#scene[data-kind=win],#scene[data-kind=vault]{color:#ffda88}#scene[data-kind=alarm],#scene[data-kind=loss]{color:#ff8680}
+#scene article{text-align:center;background:radial-gradient(ellipse at top,#383022,#101010);border:1px solid currentColor;padding:28px}
+.pocket{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px}.pocket b.card{height:58px;width:44px}.pocket span{font-size:14px}.hand h2{font-size:17px}main:has(.hand) header h1{font-size:19px;margin:0}main:has(.hand) section{padding:10px;margin-bottom:8px}
+.entry{background:radial-gradient(ellipse at 50% 0,#3a2b16,transparent 45%),linear-gradient(135deg,#171612,#0b0b0c);border:1px solid #a38247;box-shadow:inset 0 0 0 4px #100f0d,inset 0 0 0 5px #503d22,0 16px 42px #0006;padding:25px clamp(20px,6vw,32px)}
+.entry .seal{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 13px;border-radius:50%;background:repeating-conic-gradient(#e7c279 0 6deg,#231b10 6deg 15deg);box-shadow:0 0 0 2px #16110b,0 0 0 3px #ba9455,0 0 30px #ffbc4330}
+.entry .seal:before{content:"♠";width:44px;height:44px;border-radius:50%;text-align:center;font:30px/44px Georgia,serif;color:#ffe0a0;background:#19150f;box-shadow:inset 0 0 0 2px #17140f,inset 0 0 0 3px #b88a44}
+.entry h2,.entry small{display:block;text-align:center;color:#f6d599}
+.entry h2{font:600 23px/1.3 "Songti SC",SimSun,serif;letter-spacing:.16em;margin:0 0 6px}
+.entry small{letter-spacing:.05em;font-size:12px;color:#c5ad81}
+.entry label{display:block;font-size:14px;color:#eed4a5;letter-spacing:.06em;margin-top:19px}
+.entry input{display:block;box-sizing:border-box;border:1px solid #84683c;background:#090909;color:#fff2d7;font-size:16px;min-height:48px;padding:0 14px;border-radius:5px;caret-color:#ffda8b}
+.entry input::placeholder{color:#a69880;letter-spacing:.04em}
+.entry input:focus{outline:2px solid #e2ba70;outline-offset:2px;box-shadow:0 0 16px #dba34a26}
+.entry button{min-height:46px;font-size:16px;letter-spacing:.12em;background:#1f1a12;color:#ffda94;border:1px solid #a88343;border-radius:5px}
+.entry button.primary-gold{background:linear-gradient(112deg,#c49345,#ffe4a4 43%,#d1a04f);color:#191306;font-weight:700}
+.entry .divider{display:flex;align-items:center;gap:12px;color:#bd9c64;font-size:12px;margin:12px 0 7px}
+.entry .divider:before,.entry .divider:after{content:"";flex:1;height:1px;background:#624b28}
+.entry .divider+label{margin-top:0}
+</style><main><header><div class="top"><a href="/">← 大厅</a><small>THE NIGHT SHIFT</small><button id="audio-opt" type="button">音效：开</button></div><h1>帮派 · 金库夜班</h1></header><aside id="scene" hidden aria-live="polite"><article><small id="scene-label"></small><div class="emblem" aria-hidden="true"></div><h2></h2><p></p><button id="advance-scene">继续</button></article></aside><div id="err" role="status"></div><div id="table"></div><details><summary>桌边规则</summary>3–6 人，每人两张底牌。四轮公共牌依次为 0、3、4、5 张。数字表示相对牌力强度，1 最弱，数字越大越强；可拿走别人的筹码，原持有人回到待选。不得透露牌面或暗示具体实力。原版在全员各持一枚时结束本轮。本桌保留全员确认：拿齐后仍可调整，改筹会清除确认，全员确认后才推进。白、黄、橙、红四轮各用一组新筹码，前三轮只作线索，最后只按红色筹码验牌。修正项是本作自定义玩法。最终按河牌轮筹码顺序摊牌，七张中选最佳五张，同牌型比踢脚，完全平手可互换。排对一局开一座金库，排错响一次警报，五局三胜提前结束。 <a style="color:#ffe16a" href="https://www.thamesandkosmos.com/manuals/full/683887_TheGang_Manual-Web_051624.pdf" target="_blank" rel="noopener">原版规则书</a></details></main><script type="module">
 const table=document.querySelector('#table'),err=document.querySelector('#err'),mods=await(await fetch('/gang/mods')).json();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cards=h=>h.map(c=>'<b class="card" style="color:'+(/[♥♦]/.test(c)?'#9c2443':'#21221c')+'">'+esc(c)+'</b>').join('');
@@ -31,7 +75,13 @@ const invitation=new URLSearchParams(location.search).get('room');
 if(invitation && session?.code!==invitation) session=null;
 const phases=['白 · 底牌','黄 · 翻牌','橙 · 转牌','红 · 河牌'];
 function requestId(){return crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')}
-function home(){table.innerHTML='<section><small>01 / SELECT GAME</small><h2>选择游戏</h2><label>本桌游戏 <select id="game"><option value="gang">帮派 · 金库夜班（3–6 人）</option><option value="zero">零点回路（2–5 人）</option></select></label><div id="gang-form"><label>你的昵称 <input id="name" maxlength="16"></label><button data-c="create">主持新桌</button><label>六位房号 <input id="code" inputmode="numeric" maxlength="6"></label><button data-c="join">加入游戏</button></div><button id="open-zero" data-c="zero" hidden>进入零点回路准备开房 →</button></section>'}
+function home(){
+ const invited=/^\d{6}$/.test(invitation)
+ const create='<button data-c="create" class="'+(invited?'':'primary-gold')+'">主持新桌</button>'
+ const join='<label>房间号<input id="code" inputmode="numeric" placeholder="输入六位房号" maxlength="6"></label><button data-c="join" class="'+(invited?'primary-gold':'')+'">加入游戏</button>'
+ const divider='<div class="divider">或</div>'
+ table.innerHTML='<section class="entry"><div class="seal" aria-hidden="true"></div><h2>'+(invited?'受邀入局':'召集同伴')+'</h2><small>3–6 人　/　合作推理　/　五局三胜</small><label>你的昵称<input id="name" maxlength="16" autocomplete="nickname" placeholder="输入本桌代号"></label>'+(invited?join+divider+create:create+divider+join)+'</section>'
+}
 function btn(cmd,text,value='',attr=''){return '<button '+attr+' data-c="'+cmd+'" data-value="'+value+'">'+text+'</button>'}
 async function shareRoom(){
  let base=location.origin;
@@ -115,17 +165,19 @@ function actionStatus(r){
  const waiting=r.players.filter((p,i)=>!r.ready.includes(i)).map(p=>esc(p.name));
  return waiting.length?'你已确认 · 等待 '+waiting.join('、')+' 确认。':'全员已确认，正在进入下一阶段。';
 }
-function render(){let r=state,host=r.me===0,me=r.players[r.me],html='<section><small>房间 '+r.code+'　/　'+r.players.length+' 人</small>'+btn('share','分享当前房间')+'<h2>金库 '+r.wins+'　·　警报 '+r.losses+'</h2>'+r.players.map(p=>esc(p.name)).join(' · ')+'</section>';
-if(r.phase==='lobby'){html+='<section><h2>行动简报</h2>不选修正即为基础玩法。已选 '+r.mods.length+' 项。'+(host?'<div class="tools">'+['增益','减益'].map((group,i)=>btn('random',i?'随机 Debuff':'随机 Buff',group,Object.keys(mods).some(k=>mods[k][0]===group&&!r.mods.includes(k))?'':'disabled')).join('')+btn('undo','↶ 撤销上一个修正','',r.canUndo?'':'disabled')+'</div>':'')+'<p class="picks">'+(r.mods.map(k=>mods[k][1]).join(' · ')||'当前无修正')+'</p>'+['增益','减益'].map(group=>'<h3>'+group+'</h3>'+Object.entries(mods).filter(([,m])=>m[0]===group).map(([id,m])=>btn('mod',(r.mods.includes(id)?'✓ ':'')+m[1]+' · '+m[2],id,(host?'':'disabled')+(r.mods.includes(id)?' class="on"':''))).join('')).join('')+(host?btn('start','开始第一局','',r.players.length<3?'disabled':''):'等待房主开局')+'</section>'}
-else {const end=r.phase==='result';html+='<section><small>'+phases[r.stage]+' / '+(r.mods.map(k=>mods[k][1]).join('、')||'基础玩法')+'</small><h2>公共牌</h2>'+(cards(r.board)||'尚未亮牌')+'</section>';
-if(!end)html+='<section><h2>我的底牌 · '+esc(me.name)+'</h2>'+btn('show',show?'盖住':'查看')+(show?cards(me.hand)+' '+esc(me.category):'')+'<h3>牌力强度</h3><small>1 最弱，数字越大牌力越强。</small><br>'+(actionNotice?'<p class="action-notice" role="status">'+esc(actionNotice)+'</p>':'')+chipTable(r)+btn('chip','退回',0)+'<p>已占用 '+r.occupied.join('、')+' · 我的牌力强度 '+(me.chip||'待选')+'</p>'+btn('ready',r.ready.includes(r.me)?'已确认':'确认本轮牌力强度','',r.occupied.length<r.players.length||r.ready.includes(r.me)?'disabled':'')+' '+r.ready.length+'/'+r.players.length+'<p class="action-status">'+actionStatus(r)+'</p></section>';
+const meter=n=>'<b aria-label="'+n+' / 3">'+'◆'.repeat(n)+'◇'.repeat(3-n)+'</b>';
+function render(){let r=state,host=r.me===0,me=r.players[r.me],html='<section class="brief"><small>房间 '+r.code+'　/　'+r.players.length+' 人</small>'+btn('share','分享当前房间')+'<div class="score"><span>金库 '+meter(r.wins)+'</span><span>警报 '+meter(r.losses)+'</span></div>'+r.players.map(p=>esc(p.name)).join(' · ')+'</section>';
+if(r.phase==='lobby'){html+='<section><h2>行动简报</h2>不选修正即为基础玩法。已选 '+r.mods.length+' 项。'+(host?'<div class="tools">'+['增益','减益'].map((group,i)=>btn('random',i?'随机 Debuff':'随机 Buff',group,Object.keys(mods).some(k=>mods[k][0]===group&&!r.mods.includes(k))?'':'disabled')).join('')+btn('undo','↶ 撤销上一个修正','',r.canUndo?'':'disabled')+'</div>':'')+'<p class="picks">'+(r.mods.map(k=>mods[k][1]).join(' · ')||'当前无修正')+'</p>'+(host?btn('start',r.players.length<3?'等待同伴 · 至少 3 人':'开始第一局','',r.players.length<3?'disabled':''):'等待房主开局')+['增益','减益'].map(group=>'<details data-key="'+group+'"><summary>'+group+' · '+(group==='增益'?'行动装备':'安保措施')+'</summary>'+Object.entries(mods).filter(([,m])=>m[0]===group).map(([id,m])=>btn('mod',(r.mods.includes(id)?'✓ ':'')+m[1]+' · '+m[2],id,(host?'':'disabled')+(r.mods.includes(id)?' class="on"':''))).join('')+'</details>').join('')+'</section>'}
+else {const end=r.phase==='result';html+='<section class="felt"><small>'+phases[r.stage]+' / '+(r.mods.map(k=>mods[k][1]).join('、')||'基础玩法')+'</small><h2>公共牌</h2>'+(cards(r.board)+'<i class="back"></i>'.repeat(5-r.board.length))+'</section>';
+if(!end)html+='<section class="hand"><h2>我的底牌 · '+esc(me.name)+'</h2>'+btn('show',show?'盖住':'查看')+(show?'<div class="pocket">'+cards(me.hand)+'<span>'+esc(me.category)+'</span></div>':'')+'<h3>牌力强度</h3><small>1 最弱，数字越大牌力越强。</small><br>'+(actionNotice?'<p class="action-notice" role="status">'+esc(actionNotice)+'</p>':'')+chipTable(r)+btn('chip','退回',0)+'<p>已占用 '+r.occupied.join('、')+' · 我的牌力强度 '+(me.chip||'待选')+'</p>'+btn('ready',r.ready.includes(r.me)?'已确认':'确认本轮牌力强度','',r.occupied.length<r.players.length||r.ready.includes(r.me)?'disabled':'')+' '+r.ready.length+'/'+r.players.length+'<p class="action-status">'+actionStatus(r)+'</p></section>';
 html+='<section><h2>'+(end?(r.success?'金库开启':'警报触发'):'队伍情报')+'</h2>'+(end?[...r.players].sort((a,b)=>a.chip-b.chip):r.players).map(p=>'<p><strong>'+esc(p.name)+'</strong> · '+(p.chip?'第 '+p.chip+' 位':'待定')+' '+(end?cards(p.hand)+' '+p.category+'<br>最佳五张 '+cards(p.best):r.ready.includes(r.players.indexOf(p))?'✓ 已确认':r.mods.includes('mute')?'待确认':p.chip?'待确认':'尚无筹码')+' '+p.hints.join(' / ')+'</p>').join('')+(end?verdict(r.players):'')+'</section>';
-html+='<section><h3>队伍情报 · 牌力筹码日志</h3>'+([...r.events].reverse().map(ev=>'<p>'+phases[ev.stage]+' · '+esc(ev.text)+'</p>').join('')||'暂无可见记录')+'</section>';
-if(r.history.length)html+='<details><summary>历轮筹码</summary>'+r.history.map((row,j)=>'<p>'+phases[j]+'：'+row.map((v,k)=>esc(r.players[k].name)+' #'+v).join(' · ')+'</p>').join('')+'</details>';
+html+='<details data-key="log"><summary>队伍情报 · 筹码日志</summary>'+([...r.events].reverse().map(ev=>'<p>'+phases[ev.stage]+' · '+esc(ev.text)+'</p>').join('')||'暂无可见记录')+'</details>';
+if(r.history.length)html+='<details data-key="history"><summary>历轮筹码</summary>'+r.history.map((row,j)=>'<p>'+phases[j]+'：'+row.map((v,k)=>esc(r.players[k].name)+' #'+v).join(' · ')+'</p>').join('')+'</details>';
 if(end){const over=Math.max(r.wins,r.losses)===3;html+='<section><h2>'+(over?(r.wins===3?'团队胜利':'行动失败'):'本局结算')+'</h2>'+(host?btn(over?'again':'next',over?'再开一场':'下一局'):'等待房主')+'</section>'}}
-if(r.phase!=='lobby')html+='<section><h2>当前全部修正</h2>'+(r.phase==='result'?'<p>'+esc(rewardText(r))+'</p>':'')+['增益','减益'].map(group=>'<h3>'+group+'</h3>'+(r.mods.filter(k=>mods[k][0]===group).map(k=>'<p><b>'+mods[k][1]+'</b> · '+mods[k][2]+'</p>').join('')||'无')).join('')+'</section>';
-if(host&&r.phase!=='lobby')html+='<section>'+btn('abort','结束本场，回到准备区')+'</section>';
-const expanded=table.querySelector('details')?.open;table.innerHTML=html;if(expanded&&table.querySelector('details'))table.querySelector('details').open=true;scenes(r)}
+if(r.phase!=='lobby')html+='<details data-key="mods"><summary>当前全部修正 · '+r.mods.length+'</summary>'+(r.phase==='result'?'<p>'+esc(rewardText(r))+'</p>':'')+['增益','减益'].map(group=>'<h3>'+group+'</h3>'+(r.mods.filter(k=>mods[k][0]===group).map(k=>'<p><b>'+mods[k][1]+'</b> · '+mods[k][2]+'</p>').join('')||'无')).join('')+'</details>';
+if(host&&r.phase!=='lobby')html+='<details data-key="host"><summary>房主管理</summary>'+btn('abort','结束本场，回到准备区')+'</details>';
+const expanded=new Set([...table.querySelectorAll('details[open]')].map(d=>d.dataset.key));
+table.innerHTML=html;table.querySelectorAll('details').forEach(d=>d.open=expanded.has(d.dataset.key));scenes(r)}
 function send(cmd,value){if(cmd==='read'){if(readPromise||busy)return readPromise;readPromise=submit(cmd,value).finally(()=>readPromise=null);return readPromise}return submit(cmd,value)}
 async function submit(cmd,value){const poll=cmd==='read',clicked=state,seat=session;if(poll){reading=true}else{if(busy){err.textContent='正在提交上一步操作';return}busy=true;err.textContent='正在提交…'}try{if(!poll&&readPromise)await readPromise;if(seat!==session)return;const body={...session,cmd,value,v:state?.v,dealId:clicked?.dealId};if(['chip','ready'].includes(cmd)){Object.assign(body,{requestId:requestId(),dealId:clicked?.dealId,stage:clicked?.stage,chipEpoch:clicked?.chipEpoch,expectedChip:clicked?.players[clicked.me].chip,expectedTargetVersion:clicked?.chipVersions?.[value]||0})}if(['create','join'].includes(cmd)){body.name=document.querySelector('#name').value;body.code=document.querySelector('#code').value}
 const response=await fetch('/gang/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});if(response.status===204){if(err.dataset.connection){err.textContent='';delete err.dataset.connection}return}const result=await response.json();if(result.error){if(cmd==='read'&&['房间不存在','席位无效'].includes(result.error)){session=null;sessionStorage.removeItem('gang');localStorage.removeItem('gang-last-seat');state=null;home()}if(response.status===409){await submit('read');}throw Error(result.error)}
@@ -141,8 +193,7 @@ if(!state||result.code!==state.code||result.v>state.v){if(state?.phase!==result.
   else if(current.chip&&(!old.chip||current.chip!==old.chip)||result.ready.includes(result.me))actionNotice='';
  }else actionNotice='';
  state=result;render()}if(cmd!=='read')err.textContent='';}catch(e){if(e instanceof TypeError && session){err.dataset.connection='retry';err.textContent='连接中断，正在尝试恢复原座位…'}else err.textContent=e.message}finally{if(poll)reading=false;else busy=false}}
-table.onchange=e=>{if(e.target.id==='game'){const zero=e.target.value==='zero';document.querySelector('#gang-form').hidden=zero;document.querySelector('#open-zero').hidden=!zero}};
-table.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c==='share'){shareRoom().catch(e=>err.textContent=e.message);return}if(b.dataset.c==='zero'){location.assign('/circuit');return}if(b.dataset.c==='show'){show=!show;render();return}if(b.dataset.c==='abort'&&!confirm('结束当前整场比赛？保留座位和初始修正，返回准备区。'))return;send(b.dataset.c,b.dataset.c==='chip'?Number(b.dataset.value):b.dataset.value)};
+table.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c==='share'){shareRoom().catch(e=>err.textContent=e.message);return}if(b.dataset.c==='show'){show=!show;render();return}if(b.dataset.c==='abort'&&!confirm('结束当前整场比赛？保留座位和初始修正，返回准备区。'))return;send(b.dataset.c,b.dataset.c==='chip'?Number(b.dataset.value):b.dataset.value)};
 document.querySelector('header a').onclick=()=>{sessionStorage.removeItem('gang');session=null;show=false;};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&show){show=false;render()}});
 home();

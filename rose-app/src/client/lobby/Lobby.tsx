@@ -148,8 +148,8 @@ export function Lobby({
             : '创建或加入房间，把链接发给其他玩家即可联机对局。'}
         </p>
       </header>
-      {account && onContinue && <button type="button" onClick={() => onContinue(account)}>继续上局</button>}
-      <AccountBar account={account} devLocked={devLocked} onAccountChange={onAccountChange} onResume={onResume} />
+      {account && onContinue && <button className="btn resume-rose" type="button" onClick={() => onContinue(account)}>继续上局</button>}
+      <details className="rose-account"><summary>我的账户</summary><AccountBar account={account} devLocked={devLocked} onAccountChange={onAccountChange} onResume={onResume} /></details>
       <div className="actions">
         <span className="dim">你的昵称：</span>
         <input
@@ -158,7 +158,7 @@ export function Lobby({
           value={nickname}
           onChange={(e) => setNickname(e.target.value)}
         />
-        <span className="dim">（联机时显示在座位格子与牌桌上，会记住在本机）</span>
+
       </div>
 
       <section className="lobby-sec">
@@ -176,14 +176,14 @@ export function Lobby({
         </div>
       </section>
 
-      <section className="lobby-sec">
-        <h2>仪式中的角色</h2>
+      <details className="lobby-sec roles-edit">
+        <summary>角色配比与自定义{error && " · 请检查配比"}</summary>
         <DistributionEditor
           count={count}
           value={distribution}
           onChange={(next) => setCustoms((prev) => ({ ...prev, [count]: next }))}
         />
-      </section>
+      </details>
 
       {hotseatAllowed && (
         <section className="lobby-sec">
@@ -225,7 +225,7 @@ export function Lobby({
         <div className="actions">
           <input
             className="room-input"
-            placeholder="房间名称（创建时填写）"
+            placeholder="房间名称（选填）"
             value={roomTitle}
             maxLength={24}
             onChange={(e) => setRoomTitle(e.target.value)}
@@ -237,14 +237,14 @@ export function Lobby({
             onChange={(e) => setRoom(e.target.value.toUpperCase())}
           />
           <button
-            className="btn primary"
+            className={roomName ? "btn primary" : "btn"}
             disabled={joining || error !== null || roomName === ''}
             onClick={() => void enterOnline(false)}
           >
             进入房间
           </button>
           <button
-            className="btn"
+            className={roomName ? "btn" : "btn primary"}
             disabled={joining || error !== null}
             onClick={() => void enterOnline(true)}
           >
@@ -254,14 +254,14 @@ export function Lobby({
         {(joining || joinError !== null) && (
           <p className={joinError ? 'warn' : 'dim'}>{joinError ?? '正在进入房间…'}</p>
         )}
-        <p className="dim notice">
+        <details><summary>入座与断线说明</summary><p className="dim notice">
           「创建房间」用房间名称命名，房间号由系统随机生成（不可编辑）；「进入房间」只需输入房间号。房主可在
           牌桌上改房间名，房间名与房间号都可一键复制。进入后自动坐上空位，座位
           坐满则进观战席；房间内点击空座位格子可换座。房间号会写进 URL，分享给其他人即可加入（需相同人数
           与配比；房主为创建房间的玩家）。座位凭据保存在本机浏览器，刷新会自动回到原座位。等待开局时房间没有人在线会进入
           3 分钟留存期：期间任何人进入即重新开局并成为房主，超时房间销毁（房间码失效）；对局进行中则保留到本局结束，
           断线超过 3 分钟由 AI 暂时托管（出牌跳过、技能随机选人），本人回来即恢复。
-        </p>
+        </p></details>
       </section>
     </div>
   );

@@ -1,16 +1,37 @@
 <!doctype html>
 <html lang="zh-CN">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>桌边行动台 · 游戏大厅</title><link rel="stylesheet" href="/style.css">
-<header><b class="logo">◈ 桌边行动台</b></header>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>桌边行动台 · TABLESIDE</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/hub.css">
+<script defer src="/themes.js"></script>
+<body>
+<header><b>✦　桌边行动台</b><button id="menu" aria-label="主题与设置" aria-haspopup="dialog">♣ ﹀</button></header>
 <main>
-  <section class="hero"><div><div class="eyebrow">TABLESIDE / CO-OP</div><h1>今晚，<em>选一场行动。</em></h1><p>选择同一款游戏，邀请朋友一起加入。Heat 在 BGA 平台游玩。</p></div></section>
-  <div class="grid">
-    <section class="panel light"><small class="tag">BLADES &amp; ROSE</small><h2>血与刃的白蔷薇</h2><p>5–10 人 · 隐藏身份，守护花朵，或伺机出刃。</p><a class="pill" href="/rose/">进入白蔷薇</a></section>
-    <section class="panel"><small class="tag">01 / CIRCUIT</small><h2>零点回路</h2><p>2–5 人 · 配对线路，避开危险。</p><a class="pill" href="/circuit">进入零点回路 →</a></section>
-    <section class="panel light"><small class="tag">02 / HEIST</small><h2>帮派 · 金库夜班</h2><p>3–6 人 · 估计牌力，五局三胜。</p><a class="pill" href="/gang/">进入帮派 →</a></section>
-    <section class="panel"><small class="tag">03 / RACING · BGA</small><h2>Heat: Pedal to the Metal</h2><p>管理手牌与引擎热量，争夺赛车冠军。</p><p>外部游戏 · 需登录 BGA，开房及会员要求以平台为准。</p><a class="pill" href="https://boardgamearena.com/gamepanel?game=heat" target="_blank" rel="noopener noreferrer">前往 BGA 玩 Heat ↗</a></section>
-    <section class="panel light"><small class="tag">04 / AVALON · 测试版</small><h2>阿瓦隆 · 圆桌行动</h2><p>5–10 人 · 选择版型，私密身份，自动组队投票与任务法官。</p><a class="pill" href="/avalon/">进入阿瓦隆 →</a></section>
-  </div>
-  <p class="muted">为维护服务和统计使用情况，本站记录访问 IP、浏览器/设备信息及访问、建房等事件。</p>
-</main></html>
+<div class="title"><small>TABLESIDE</small><h1>入席，好戏开场。</h1></div>
+<button id="art" aria-label="轻触开启">
+<canvas aria-hidden="true"></canvas><span id="seal">♧<br>♢　♡<br>♤</span>
+</button>
+<button id="hint"><span>✦</span><br><strong>轻触开启</strong></button>
+</main>
+<nav aria-label="游戏导航">
+<a href="/rose/"><svg viewBox="0 0 32 32"><path d="M16 23C0 21 3 6 11 7Q16 0 21 7C29 6 32 21 16 23ZM6 10Q14 9 16 23Q18 9 26 10M11 7Q21 5 18 14L14 13M16 23V30M16 28Q6 29 3 21Q11 21 16 28Q21 21 29 21Q26 29 16 28"/></svg>白蔷薇</a>
+<a href="/circuit"><svg viewBox="0 0 32 32"><path d="M20 2 6 18H15L11 30 26 13H17Z"/></svg>回路</a>
+<a href="/gang/"><svg viewBox="0 0 32 32"><path d="M11 24 7 26 2 8 14 4 15 7M18 6 30 10 24 29 12 25Z M20 14 23 18 21 21 18 17Z"/></svg>帮派</a>
+<a href="/avalon/"><svg viewBox="0 0 32 32"><path d="M16 3Q22 7 28 7Q28 24 16 29Q4 24 4 7Q10 7 16 3ZM16 8V23M11 13H21"/></svg>阿瓦隆</a>
+<a href="https://boardgamearena.com/gamepanel?game=heat" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 32 32"><path d="M4 30 10 4C17 0 22 11 30 6L26 20C18 25 15 14 7 18M9 11C17 7 20 18 28 13M17 5 14 18M24 7 20 20"/></svg>Heat ↗</a>
+</nav>
+<dialog id="settings"><form method="dialog"><button aria-label="关闭">×</button></form>
+<h2>主题与设置</h2>
+<div id="choices"><button>♣　圣诞礼遇</button><button>♥　绯红心动</button><button>♦　星钻之夜</button><button>♠　午夜典藏</button><button>○　静谧之境</button></div>
+<p>切换仅本页有效。每次打开按新加坡时间选择主题，周三中午轮换，节日优先。</p>
+<label>动态效果<input type="checkbox" id="animate"></label><label>互动音效<input type="checkbox" id="audio"></label>
+<button id="help">游戏指南　→</button>
+<p>本站记录访问 IP、浏览器及设备信息，用于服务维护与统计。</p></dialog>
+<dialog id="guide"><form method="dialog"><button aria-label="关闭指南">×</button></form>
+<h2>游戏指南</h2><p>时长和难度仅供参考，点击游戏名进入。</p>
+<section>5–10 人 · 身份推理 · 约 30 分钟 · 进阶<br>隐藏身份，运用技能，让阵营目标在匿名出牌中实现。</section>
+<section>2–5 人 · 合作解谜 · 约 15 分钟 · 入门<br>交换线索，配对线路，避开红线。</section>
+<section>3–6 人 · 合作排序 · 约 25 分钟 · 入门<br>结合公共牌选择牌力筹码，全队排序正确即可得分。</section>
+<section>5–10 人 · 阵营推理 · 约 40 分钟 · 进阶<br>队长提名，集体投票，派队员完成任务。</section>
+<section>赛车策略 · 约 60 分钟 · 进阶<br>控制车速和引擎热量，抢先冲线。人数与开房条件以外部平台 BGA 为准。</section>
+</dialog></body></html>

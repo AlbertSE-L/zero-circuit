@@ -90,6 +90,7 @@ export function App() {
   );
   const hotseatAllowed = HOTSEAT_DEBUG || devGate === 'unlocked';
   /** 本机身份（游客 / 专属账号）；服务器不可用时为 null，不阻塞大厅使用 */
+  const [resumeUid,setResumeUid] = useState<string|null>(null);
   const [account, setAccount] = useState<LocalAccount | null>(loadAccount);
   const [setup, setSetup] = useState<SetupState>(() => {
     // 热座直入仅调试开启时放行（parseHash 已判无效，这里是双保险）；开发者授权解锁的直入见下方启动效果
@@ -278,13 +279,30 @@ export function App() {
     setSetup((prev) => ({ ...prev, inGame: false }));
   }, [setup.room, setup.inGame, roomInfo, setup.count]);
 
+  const checkedSeat = useRef<string | null>(null);
+  useEffect(() => {
+    if (setup.inGame) {
+      checkedSeat.current = null;
+      return;
+    }
+    if (!account || checkingGame || checkedSeat.current === account.uid) return;
+    let active = true;
+    fetchActiveGame(account.uid).then(game => {
+      if (active) {
+        checkedSeat.current = account.uid;
+        setResumeUid(game ? account.uid : null);
+      }
+    }).catch(() => { if (active) setResumeUid(null); });
+    return () => { active = false; };
+  }, [setup.inGame, account, checkingGame]);
+
   /**
    * 玩家主动选择继续上局后，验证身份并恢复座位。
    * 无法识别配比 / 座位已被别人占走 / 房间已被清空时不进入，留在大厅并给出提示。
    */
   async function resumeActiveGame(uid: string): Promise<void> {
     const game: ActiveGame | null = await fetchActiveGame(uid);
-    if (game === null) { setLobbyNotice('暂无进行中的对局'); return; }
+    if (game === null) { setResumeUid(null); setLobbyNotice('暂无进行中的对局'); return; }
     const distribution = distributionOfGameName(game.gameName);
     const count = game.numPlayers;
     if (distribution === undefined) {
@@ -346,7 +364,10 @@ export function App() {
       }
       try {
         const pending = await fetchActiveGame(current.uid);
-        if (alive && pending && needsResumeCheck) setLobbyNotice('有未完成的对局，可选择继续游戏。');
+        if (alive) {
+          checkedSeat.current = current.uid;
+          setResumeUid(pending ? current.uid : null);
+        }
       } catch (error) {
         if (!alive) return;
         if ((error as Error).message === '身份已失效') {
@@ -496,11 +517,11 @@ export function App() {
         onAccountChange={setAccount}
         onResume={(next) => {
           setAccount(next);
-          setLobbyNotice('登录成功，可选择继续上局。');
+          setLobbyNotice('登录成功');
         }}
-        onContinue={(next) => {
+        onContinue={resumeUid && account?.uid===resumeUid ? (next) => {
           void resumeActiveGame(next.uid).catch(error => setLobbyNotice(error.message));
-        }}
+        } : undefined}
         onPick={(count, distribution, seat, room, credentials, nickname) => {
           if (room === null && !hotseatAllowed) return; // 热座未解锁时防御性拦截
           window.history.replaceState(null, '', buildHash(count, seat, distribution, room));
@@ -810,7 +831,7 @@ export function App() {
             联机模式：
             {setup.seat === null
               ? '你在观战席——只能看到公开信息，点击空座位即可入座'
-              : `本窗口固定为「座位 ${Number(setup.seat) + 1}」，只渲染该座位能看到的 playerView`}
+              : `本机仅显示你的座位视野`}
             。房间号 {setup.room}；房主为创建房间的玩家，可在座位面板转移房主。
           </>
         ) : (
