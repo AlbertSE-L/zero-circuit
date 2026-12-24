@@ -1,12 +1,12 @@
 // Game adapter supplies current seat, snapshot, and phase-specific retry policy.
-export function transport({read,apply,expired,notify,display,retryable,restore,onRecover,endpoint='room'}){
+export function transport({read,apply,expired,notify,display,retryable,restore,onRecover,snapshot=s=>s,endpoint='room'}){
  const localHost=/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname)
  let incompatible=false,timer,failures=0,last=0,latency=0,writing=false,reading=false,pending=null,storageOK=true
  const storage='snapshot:'+location.pathname
  const persist=()=>{
   const {seat,state,selection}=read()
   try{
-   if(state&&seat)localStorage.setItem(storage,JSON.stringify({schema:1,token:seat.token,state,selection,pending,last}))
+   if(state&&seat)localStorage.setItem(storage,JSON.stringify({schema:1,token:seat.token,state:snapshot(state),selection,pending,last}))
   }catch{storageOK=false}
  }
  function show(){

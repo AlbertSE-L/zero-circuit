@@ -1,3 +1,4 @@
+import {cipherHandler} from './cipher/handler.mjs'
 
 import {policy,watchRooms,makeLimiter} from './limits.mjs';
 import http from 'node:http';
@@ -14,6 +15,7 @@ import {rulesInfo,startGame,applyAction,playerView} from './modules/rules.mjs';
 const base=new URL('./',import.meta.url),secret=()=>randomBytes(24).toString('hex'),id=()=>randomBytes(8).toString('hex');
 export function createServer({dataDir=new URL('./.data/',base),allow=makeLimiter()}={}) {
   const allowAssets=makeLimiter();const sweeps=[];
+  const handleCipher=cipherHandler(dataDir,sweeps,allow);
   let dream;
   async function handleDream(req,res,path){
     try{
@@ -41,6 +43,8 @@ export function createServer({dataDir=new URL('./.data/',base),allow=makeLimiter
       const url=new URL(req.url,'http://local');
       if(url.pathname==='/healthz')return send(res,200,{ok:true});
       if(!(req.method==='GET'&&url.pathname.startsWith('/dream/')?allowAssets:allow)(req,res))return;
+      if(url.pathname==='/cipher'){res.writeHead(302,{Location:'/cipher/'});return res.end()}
+      if(url.pathname.startsWith('/cipher/'))return handleCipher(req,res,url.pathname);
       if(url.pathname==='/dream'){res.writeHead(302,{Location:'/dream/'});return res.end()}
       if(url.pathname.startsWith('/dream/'))return handleDream(req,res,url.pathname);
       if(url.pathname==='/avalon'){res.writeHead(302,{Location:'/avalon/'});return res.end()}

@@ -19,8 +19,10 @@ export function createGateway({rosePort=8791,dataDir}={}){
     upstream.on('error',()=>{if(!res.headersSent)res.writeHead(503,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify({error:'白蔷薇服务暂不可用，请稍后重试'}));});
     req.on('aborted',()=>upstream.destroy());res.on('close',()=>upstream.destroy());req.pipe(upstream);
   };
+  let readyMs=0;
   const gateway=http.createServer((req,res)=>{
     const path=new URL(req.url,'http://local').pathname;
+    if(path==='/healthz')res.setHeader('Server-Timing','startup;dur='+readyMs+', uptime;dur='+Math.round(process.uptime()*1000));
     if(path==='/rose'){res.writeHead(302,{Location:'/rose/'});return res.end();}
     if(path.startsWith('/rose/')){req.url=req.url.slice(5)||'/';return proxy(req,res);}
     if(roseApi.test(path))return proxy(req,res);
@@ -37,6 +39,7 @@ export function createGateway({rosePort=8791,dataDir}={}){
     });
     upstream.on('error',()=>socket.destroy());upstream.end();
   });
+  gateway.once('listening',()=>{readyMs=Math.round(process.uptime()*1000);console.log('[startup] gateway ready ms',readyMs)});
   gateway.on('close',()=>legacy.emit('close'));
   gateway.requestTimeout=15000;gateway.headersTimeout=10000;
   return gateway;

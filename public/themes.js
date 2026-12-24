@@ -27,7 +27,7 @@ const [initial,season]=occasion(Date.now())
 const $=q=>document.querySelector(q),art=$('#art'),canvas=$('canvas'),g=canvas.getContext('2d')
 const settings=$('#settings'),guide=$('#guide'),motion=$('#animate'),hint=$('strong')
 const choices=[...document.querySelectorAll('#choices button')]
-const names=['血与刃的白蔷薇','零点回路','帮派 · 金库夜班','阿瓦隆','梦境回廊','Heat ↗']
+const names=['血与刃的白蔷薇','零点回路','帮派 · 金库夜班','阿瓦隆','梦境回廊','密语档案','Heat ↗']
 document.querySelectorAll('nav a').forEach((a,i)=>{
   const link=a.cloneNode(false)
   link.textContent=names[i]+'　→'
