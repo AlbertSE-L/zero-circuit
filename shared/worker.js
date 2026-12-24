@@ -43,27 +43,38 @@ self.addEventListener('fetch',e=>{
  })())
 })
 self.addEventListener('message',e=>{
- const port=e.ports[0],cmd=e.data
+ const port=e.ports[0],cmd=e.data.cmd||e.data
  if(!port)return
  e.waitUntil((async()=>{
   if(cmd==='clear')await caches.delete(artName)
   const art=await caches.open(artName),shell=await caches.open(shellName)
-  let done=0
+  let done=0,failed=0
   const report=finished=>port.postMessage({done,total:pack.cards.length,finished,version:pack.version,bytes:pack.cards.reduce((a,f)=>a+f.size,0)})
   if(cmd==='download'||cmd==='verify'){
    for(const f of pack.shell)if(!await valid(await shell.match(key(f)),f))await fetchFile(shell,f)
   }
-  const todo=pack.cards.slice()
+  const urgent=new Set(e.data.priority||[])
+  const todo=pack.cards.slice().sort((a,b)=>Number(urgent.has(b.path))-Number(urgent.has(a.path)))
   async function run(){
    while(todo.length){
     const f=todo.shift()
+    try{
     const hit=await art.match(key(f))
     if(hit&&(cmd==='status'||await valid(hit,f)))done++
     else if(cmd==='download'){await fetchFile(art,f);done++}
+    if(cmd==='download'&&urgent.has(f.path))port.postMessage({available:f.path})
+    }catch(err){
+     if(err.name==='QuotaExceededError')throw err
+     failed++
+     if(failed>=3&&done===0)break
+    }
     if(cmd==='download')report(false)
    }
   }
-  await Promise.all([run(),run(),run()])
+  const jobs=await Promise.allSettled([run(),run(),run()])
+  const rejected=jobs.find(j=>j.status==='rejected')
+  if(rejected)throw rejected.reason
+  if(failed)return port.postMessage({done,total:pack.cards.length,error:'已备齐 '+done+'/'+pack.cards.length+'，剩余卡面待续传'})
   report(true)
- })().catch(()=>port.postMessage({error:'未完成，请检查网络或存储空间后续传'})))
+ })().catch(err=>port.postMessage({error:err.name==='QuotaExceededError'?'设备存储不足，释放空间后请重试':'下载中断，请检查网络后续传'})))
 })

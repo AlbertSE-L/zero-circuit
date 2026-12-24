@@ -1,5 +1,5 @@
 // Game adapter supplies current seat, snapshot, and phase-specific retry policy.
-export function transport({read,apply,expired,notify,display,retryable,restore,endpoint='room'}){
+export function transport({read,apply,expired,notify,display,retryable,restore,onRecover,endpoint='room'}){
  const localHost=/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname)
  let incompatible=false,timer,failures=0,last=0,latency=0,writing=false,reading=false,pending=null,storageOK=true
  const storage='snapshot:'+location.pathname
@@ -32,6 +32,7 @@ export function transport({read,apply,expired,notify,display,retryable,restore,e
   if(res.status>=500||res.status===429)throw Error('网络繁忙')
   const data=await res.json()
   if(!res.ok&&!data.error)throw Error('服务暂不可用')
+  if(failures&&res.ok)onRecover?.()
   failures=0;latency=Math.round(performance.now()-t);last=Date.now()
   if(payload.token&&read().seat?.token!==payload.token)return false
   if(data.left||([403,404].includes(res.status)&&payload.token)){
@@ -110,14 +111,15 @@ export function transport({read,apply,expired,notify,display,retryable,restore,e
  return {send,start,sync,persist,cancel,show}
 }
 
-export async function resources(output,buttons){
+export async function resources(output,buttons,onPack,priority){
  if(!isSecureContext||!navigator.serviceWorker){
   output.textContent='当前地址仅支持在线使用。离线刷新需 HTTPS 或本机 localhost。'
-  buttons.hidden=true;return
+  buttons.hidden=true;onPack?.('unsupported');return
  }
  try{
   const reg=await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'})
   await Promise.race([navigator.serviceWorker.ready,new Promise((_,fail)=>setTimeout(fail,20000))])
+  buttons.hidden=false
   const announce=()=>{
    if(!reg.waiting)return
    output.textContent='有新版资源，结束本局后关闭所有梦境页面再打开'
@@ -125,23 +127,29 @@ export async function resources(output,buttons){
   }
   reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',announce))
   announce()
+  let queued=false
   const run=cmd=>{
+   if(buttons.inert){queued=true;return}
    if(cmd==='clear'&&!confirm('清除已下载的卡面？离线时将无法看牌。'))return
+   onPack?.('busy')
    const channel=new MessageChannel()
    buttons.inert=true
    let timer
-   function finish(){buttons.inert=false;clearTimeout(timer);channel.port1.close()}
-   function reset(){clearTimeout(timer);timer=setTimeout(()=>{finish();output.textContent='检查超时，请重试'},45000)}
+   function finish(){buttons.inert=false;clearTimeout(timer);channel.port1.close();if(queued){queued=false;queueMicrotask(()=>run("download"))}}
+   function reset(){clearTimeout(timer);timer=setTimeout(()=>{finish();output.textContent='检查超时，请重试';onPack?.('failed')},45000)}
    reset()
    channel.port1.onmessage=e=>{
     reset()
+    if(e.data.available){onPack?.('available',e.data.available);return}
     const {done,total,version,finished,error,bytes}=e.data
     output.textContent=error||[(done===total&&finished?'已备齐':'卡面')+' '+done+'/'+total,(bytes/1e6).toFixed(1)+' MB',version.slice(0,6),reg.waiting?'有更新，关闭所有本游戏页面后重开':''].join(' · ').replace(/ · $/,'')
     if(finished||error)finish()
+    onPack?.(error?'failed':finished?(done===total?'ready':'missing'):'busy',done,total)
    }
-   reg.active.postMessage(cmd,[channel.port2])
+   reg.active.postMessage(priority?{cmd,priority:priority()}:cmd,[channel.port2])
   }
   buttons.onclick=e=>{if(e.target.dataset.task)run(e.target.dataset.task)}
-  run('status')
- }catch{output.textContent='离线组件未就绪，请联网刷新';buttons.hidden=true}
+  run(onPack?'download':'status')
+  return ()=>run('download')
+ }catch{output.textContent='离线组件未就绪，请联网重试';buttons.hidden=true;onPack?.('failed')}
 }

@@ -21,15 +21,117 @@ function chime(){
  })
 }
 function note(s){clearTimeout(noticeTimer);$('#status').textContent=s;noticeTimer=setTimeout(()=>$('#status').textContent='',4000)}
+let ready=false,repairPack,repairTimer,retries=0
+const failed=new Set()
+const priority=()=>[...new Set([...failed].map(pathOf).concat(deck.map(n=>'cards/'+n+'.webp')))]
+const pathOf=i=>new URL(i.src).pathname.slice('/dream/'.length)
+function checkImages(){
+ for(const i of failed)if(!i.isConnected||(!zoom.open&&zoom.contains(i)))failed.delete(i)
+ $('#missing').hidden=!failed.size
+ $('#problem').textContent=navigator.onLine?'正在修复缺失卡面，其他牌仍可查看。':'部分卡面暂不可用，联网后自动补齐。'
+}
+function refreshImage(path){
+ for(const i of failed){
+  if(pathOf(i)!==path||!i.isConnected||!i.complete)continue
+  const tries=Number(i.dataset.tries||0)
+  if(tries>=3){$('#problem').textContent='部分卡面仍未显示，请点修复卡面。';continue}
+  i.dataset.tries=tries+1
+  i.src=path+'?repair='+Date.now()
+ }
+}
+function repair(){
+ clearTimeout(repairTimer)
+ repairTimer=setTimeout(()=>{
+  if(repairPack)repairPack()
+  else resources($('#pack'),$('#tasks'),progress,priority).then(fn=>{repairPack=fn})
+ },350)
+}
+function retryNow(){
+ retries=0
+ for(const image of failed)image.dataset.tries=0
+ checkImages();repair()
+}
+$('#repair').onclick=$('#resume').onclick=retryNow
+zoom.addEventListener('close',checkImages)
+document.addEventListener('error',e=>{
+ const i=e.target
+ if(!(i instanceof HTMLImageElement)||!i.isConnected||!i.src.includes('/dream/cards/'))return
+ failed.add(i);checkImages()
+ if(navigator.onLine&&Number(i.dataset.tries||0)<3&&!$('#tasks').inert)repair()
+},true)
+document.addEventListener('load',e=>{
+ if(failed.delete(e.target))checkImages()
+},true)
+addEventListener('online',retryNow)
+addEventListener('offline',checkImages)
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&navigator.onLine&&(!ready||failed.size))retryNow()
+})
+function gate(){
+ for(const b of table.querySelectorAll('[data-c=create],[data-c=join]'))b.disabled=!ready
+}
+function progress(stage,done,total){
+ if(stage==='available'){refreshImage(done);return}
+ ready=stage==='ready'
+ const text=$('#loading')
+ const retry=$('#resume')
+ gate()
+ retry.hidden=true
+ text.hidden=ready||(!!seat&&stage==='busy')
+ if(ready){
+  clearTimeout(repairTimer);retries=0
+  for(const path of new Set([...failed].map(pathOf)))refreshImage(path)
+  return
+ }
+ if(stage==='unsupported'){
+  text.textContent='正在预加载卡面，仅本次在线使用'
+  preload().catch(()=>progress('failed'))
+  return
+ }
+ if(stage==='busy'){
+  text.textContent=total?'正在准备卡面 '+done+' / '+total:'正在准备 7.2 MB 卡面…'
+  return
+ }
+ retry.hidden=false
+ text.textContent=done!=null?'已准备 '+done+'/'+total+' 张，剩余卡面待续传。':'卡面未备齐，已下载的内容会保留。'
+ if(!navigator.onLine)text.textContent+='联网后自动继续。'
+ else if(stage==='failed'&&retries<3&&!$('#pack').textContent.includes('存储不足')){
+  const seconds=[2,4,9][retries++]
+  clearTimeout(repairTimer)
+  repairTimer=setTimeout(repair,seconds*1000)
+  text.textContent+=seconds+' 秒后自动重试。'
+ }else if(stage==='failed'){
+  text.textContent=$('#pack').textContent.includes('存储不足')?'请释放设备空间后继续下载。':'自动重试已暂停，请检查网络后继续下载。'
+  if(failed.size)$('#problem').textContent='暂时无法补齐，网络恢复后将自动重试。'
+ }
+}
+async function preload(){
+ const cards=Array.from({length:78},(_,i)=>i)
+ let done=0
+ async function load(){
+  while(cards.length){
+   const image=new Image()
+   image.src='cards/'+cards.shift()+'.webp'
+   await image.decode()
+   progress('busy',++done,78)
+  }
+ }
+ const jobs=await Promise.allSettled([load(),load(),load()])
+ if(jobs.some(j=>j.status==='rejected'))throw Error()
+ progress('ready')
+}
 function home(){
  table.innerHTML=`<div class="intro"><small>D R E A M　 G A L L E R Y</small><h1>一幅画，几种梦？</h1><p>3–12 人　·　联想与共鸣</p></div>
  <div class="cover">${img(0)}${img(20)}${img(4)}</div>
  <div class="panel"><label>你的昵称<input id="nickname" maxlength="16" autocomplete="nickname" placeholder="输入昵称"></label>
  <label>房间号<input id="code" inputmode="numeric" maxlength="6" value="${esc(invitation||'')}" placeholder="加入时填写六位房间号"></label>
  ${invitation?btn('join','加入梦境','gold')+btn('create','另开房间'):btn('create','创建房间','gold')+btn('join','加入房间')}</div>`
+ gate()
+ $('#loading').hidden=ready
 }
 function receive(next){
  if(!next.code)return
+ $('#loading').hidden=true
  const changed=next.step!==r?.step,phaseChange=next.phase!==r?.phase||next.round!==r?.round
  if(changed){zoom.close();selected=next.phase==='vote'?next.vote:next.own;draft=''}
  r=next
@@ -57,6 +159,7 @@ function results(fresh){
  }).join('')+'</div>'
 }
 function render(fresh=false){
+ queueMicrotask(checkImages)
  const {phase,players,me,lead,waiting}=r,host=me===0,lobby=phase==='lobby',end=phase==='end'
  const opened=[...document.querySelectorAll('#table details[open]')].map(d=>d.id)
  const cycles=$('#cycles')?.value||'1'
@@ -143,9 +246,11 @@ table.onclick=e=>{
  const t=e.target.closest('button[data-c]')
  if(!t)return
  const cmd=t.dataset.c,n=Number(t.dataset.n)
+ checkImages()
+ if(['hint','pick','vote'].includes(cmd)&&[...failed].some(i=>table.contains(i))){note('请先修复本轮卡面');return}
  if(cmd==='open'){pos=n;pinned=null;paint();zoom.showModal();return}
  if(cmd==='share')return share()
- if(['create','join'].includes(cmd))return send(cmd,{name:$('#nickname').value,code:$('#code').value.trim()})
+ if(['create','join'].includes(cmd))return ready&&send(cmd,{name:$('#nickname').value,code:$('#code').value.trim()})
  if(['leave','kick','abort','skip'].includes(cmd)){
   const label={leave:'释放你的座位',kick:'移出 '+r.players[n]?.name,abort:'结束本局返回等待室',skip:'本轮跳过 '+r.players[n]?.name}
   if(!confirm(label[cmd]+(['kick','leave'].includes(cmd)&&!['lobby','end'].includes(r.phase)?'，并终止本局':'')+'？'))return
@@ -154,6 +259,7 @@ table.onclick=e=>{
 }
 
 const net=transport({
+ onRecover:retryNow,
  read:()=>({seat,state:r,selection:{selected,draft}}),
  retryable:['pick','vote','hint'],notify:note,
  restore(state,local){
@@ -195,5 +301,5 @@ const send=net.send
 if(!seat)home()
 if(location.hash==='#offline')$('#offline').open=true
 $('#retry').onclick=()=>net.sync()
-resources($('#pack'),$('#tasks'))
+resources($('#pack'),$('#tasks'),progress,priority).then(fn=>{repairPack=fn})
 net.start()

@@ -13,7 +13,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
    await p.waitForFunction(()=>document.querySelector('#pack').innerText.includes('/78'))
   }))
   await Promise.all(pages.map(async p=>{
-   await p.click('[data-task=download]')
+   await p.waitForFunction(()=>!document.querySelector('[data-c=create]').disabled,null,{timeout:60000})
    await p.waitForFunction(()=>document.querySelector('#pack').innerText.includes('已备齐'))
    await p.click('#signal')
   }))

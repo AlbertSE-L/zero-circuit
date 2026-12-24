@@ -4,7 +4,7 @@
 <p id="health"></p><button id="retry">立即同步</button>
 <h2>离线资源包</h2><p id="pack">正在检查设备…</p><div id="tasks"><button data-task="download">下载 / 续传</button> <button data-task="verify">校验</button> <button data-task="clear">清除卡面</button></div>
 <p>使用同一浏览器和地址。提前下载后可断网刷新看牌，开局、结算需要连通主持服务。仅在个人设备保存自己的座位和手牌，释放座位后清除。</p></details>
-<div id="outbox" role="status"></div><button hidden id="cancelPending">取消暂存，重新选择</button><div id="status" role="status"></div><div id="table"></div>
+<div id="loading" class="center">正在检查卡面…</div><div id="missing" hidden><span id="problem"></span> <button id="repair">修复卡面</button></div><button hidden id="resume">继续下载缺失卡面</button><div id="outbox" role="status"></div><button hidden id="cancelPending">取消暂存，重新选择</button><div id="status" role="status"></div><div id="table"></div>
 <details><summary>玩法与计分</summary>每人六张画。织梦人选画并给出一句提示，也可以口述。其他人提交一幅相似的画，再匿名猜原画，不能投自己。截止前可以改选。<p>部分人猜中时，猜中者与织梦人各得 3 分。猜中人数最接近一半时，织梦人再得 1 分。全员猜中时猜画者各得 1 分，无人猜中时各得 2 分，织梦人均为 0 分。</p>非织梦人的画每获一票加 1 分，最多加 3 分。跳过的玩家本轮不得分。每轮补牌，按座位顺序轮换织梦人，总分最高者获胜。</details></main>
 <dialog id="zoom"><div class="line"><button id="close">× 关闭</button><b id="counter"></b><button id="pin">对比</button></div>
 <div id="stage"></div><div class="line"><button id="up">↑ 上一张</button><small>上下滑动切牌</small><button id="down">↓ 下一张</button></div><button id="choose" class="gold"></button></dialog>

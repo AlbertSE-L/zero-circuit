@@ -30,3 +30,5 @@ dialog::backdrop{background:#090615ef}#stage{display:flex;gap:6px;justify-conten
 button{touch-action:manipulation}dialog{overscroll-behavior:contain}
 
 #offline{margin:4px 0;background:transparent;padding:5px 10px}#signal{font-size:13px}#outbox:not(:empty){background:#553b22;color:#ffecbb;padding:8px;border-radius:12px;font-size:13px}#tasks button{padding:8px}#tasks[inert]{opacity:.5}
+
+#loading{padding:8px;color:#ffdfa1;font-size:14px}button:disabled{cursor:not-allowed}

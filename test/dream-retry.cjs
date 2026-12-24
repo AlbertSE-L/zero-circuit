@@ -1,0 +1,16 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+;(async()=>{const b=await chromium.launch({channel:'chrome'})
+try{
+assert.equal(new URL(process.env.DREAM_TEST_URL).hostname,'localhost')
+const c=await b.newContext(),p=await c.newPage();let block=true,count=0
+await c.route('**/cards/*.webp',async r=>{count++; if(block&&r.request().url().endsWith('/42.webp'))return r.abort();return r.continue()})
+await p.goto(process.env.DREAM_TEST_URL+'?room=123456')
+const disabled=()=>p.evaluate(()=>[...document.querySelectorAll('[data-c=create],[data-c=join]')].map(x=>x.disabled))
+assert.deepEqual(await disabled(),[true,true])
+await p.waitForFunction(()=>document.querySelector('#pack').textContent.includes('77/78'))
+assert.deepEqual(await disabled(),[true,true]);block=false;count=0;await p.fill('#nickname','保留名字')
+await p.waitForFunction(()=>!document.querySelector('[data-c=join]').disabled)
+assert.deepEqual(await disabled(),[false,false]);console.log('retry',count);assert.equal(count,1);assert.equal(await p.inputValue('#nickname'),'保留名字')
+count=0;await p.reload();await p.waitForFunction(()=>!document.querySelector('[data-c=join]').disabled);assert.equal(count,0)
+assert.equal(await p.inputValue('#code'),'123456')
+}finally{await b.close()}})()
