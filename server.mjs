@@ -1,3 +1,4 @@
+
 import {policy,watchRooms,makeLimiter} from './limits.mjs';
 import http from 'node:http';
 import {record} from './analytics.mjs';
@@ -12,7 +13,20 @@ import skills from './modules/skills.mjs';
 import {rulesInfo,startGame,applyAction,playerView} from './modules/rules.mjs';
 const base=new URL('./',import.meta.url),secret=()=>randomBytes(24).toString('hex'),id=()=>randomBytes(8).toString('hex');
 export function createServer({dataDir=new URL('./.data/',base),allow=makeLimiter()}={}) {
-  const sweeps=[];
+  const allowAssets=makeLimiter();const sweeps=[];
+  let dream;
+  async function handleDream(req,res,path){
+    try{
+      dream??=import('./dream/handler.mjs').then(m=>m.dreamHandler(dataDir,sweeps,allow))
+      const handler=await dream
+      await handler(req,res,path)
+    }catch(error){
+      if(dream)console.error('梦境回廊暂不可用',error.message)
+      dream=null
+      if(!res.headersSent)send(res,503,{error:'梦境回廊维护中，请稍后再试'})
+      else res.end()
+    }
+  }
   const handleAvalon=createAvalonHandler(dataDir,sweeps,allow);
   const handleGang=createGangHandler(dataDir,sweeps,allow);
   mkdirSync(dataDir,{recursive:true});const rooms=new Map();
@@ -26,7 +40,9 @@ export function createServer({dataDir=new URL('./.data/',base),allow=makeLimiter
     try {
       const url=new URL(req.url,'http://local');
       if(url.pathname==='/healthz')return send(res,200,{ok:true});
-      if(!allow(req,res))return;
+      if(!(req.method==='GET'&&url.pathname.startsWith('/dream/')?allowAssets:allow)(req,res))return;
+      if(url.pathname==='/dream'){res.writeHead(302,{Location:'/dream/'});return res.end()}
+      if(url.pathname.startsWith('/dream/'))return handleDream(req,res,url.pathname);
       if(url.pathname==='/avalon'){res.writeHead(302,{Location:'/avalon/'});return res.end()}
       if(url.pathname.startsWith('/avalon/'))return handleAvalon(req,res,url.pathname);
       if(url.pathname.startsWith('/gang/'))return handleGang(req,res,url.pathname);

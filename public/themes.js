@@ -27,11 +27,11 @@ const [initial,season]=occasion(Date.now())
 const $=q=>document.querySelector(q),art=$('#art'),canvas=$('canvas'),g=canvas.getContext('2d')
 const settings=$('#settings'),guide=$('#guide'),motion=$('#animate'),hint=$('strong')
 const choices=[...document.querySelectorAll('#choices button')]
-const names=['血与刃的白蔷薇','零点回路','帮派 · 金库夜班','阿瓦隆','Heat ↗']
+const names=['血与刃的白蔷薇','零点回路','帮派 · 金库夜班','阿瓦隆','梦境回廊','Heat ↗']
 document.querySelectorAll('nav a').forEach((a,i)=>{
   const link=a.cloneNode(false)
   link.textContent=names[i]+'　→'
-  guide.querySelectorAll('section')[i].prepend(link)
+  guide.querySelectorAll('section')[i]?.prepend(link)
 })
 $('#menu').onclick=()=>settings.showModal()
 function showGuide(){settings.close();guide.showModal()}
