@@ -1,3 +1,4 @@
+import {harborHandler} from './harbor/handler.mjs'
 import {cipherHandler} from './cipher/handler.mjs'
 
 import {policy,watchRooms,makeLimiter} from './limits.mjs';
@@ -15,6 +16,7 @@ import {rulesInfo,startGame,applyAction,playerView} from './modules/rules.mjs';
 const base=new URL('./',import.meta.url),secret=()=>randomBytes(24).toString('hex'),id=()=>randomBytes(8).toString('hex');
 export function createServer({dataDir=new URL('./.data/',base),allow=makeLimiter()}={}) {
   const allowAssets=makeLimiter();const sweeps=[];
+  const harbor=harborHandler(dataDir,sweeps,allow);
   const handleCipher=cipherHandler(dataDir,sweeps,allow);
   let dream;
   async function handleDream(req,res,path){
@@ -43,6 +45,8 @@ export function createServer({dataDir=new URL('./.data/',base),allow=makeLimiter
       const url=new URL(req.url,'http://local');
       if(url.pathname==='/healthz')return send(res,200,{ok:true});
       if(!(req.method==='GET'&&url.pathname.startsWith('/dream/')?allowAssets:allow)(req,res))return;
+      if(url.pathname==='/harbor'){res.writeHead(302,{Location:'/harbor/'});return res.end()}
+      if(url.pathname.startsWith('/harbor/'))return harbor.handle(req,res,url.pathname);
       if(url.pathname==='/cipher'){res.writeHead(302,{Location:'/cipher/'});return res.end()}
       if(url.pathname.startsWith('/cipher/'))return handleCipher(req,res,url.pathname);
       if(url.pathname==='/dream'){res.writeHead(302,{Location:'/dream/'});return res.end()}
@@ -109,7 +113,7 @@ export function createServer({dataDir=new URL('./.data/',base),allow=makeLimiter
     }catch(e){console.error(e.code?e.message:'');send(res,e.code?500:400,{error:e.code?'本机保存失败，操作未提交，请检查磁盘权限与空间':e.message});}
   });
   server.requestTimeout=15000;server.headersTimeout=10000;
-  const timer=setInterval(()=>{for(const sweep of sweeps)sweep();},60000);timer.unref();server.on('close',()=>clearInterval(timer));return server;
+  const timer=setInterval(()=>{for(const sweep of sweeps)sweep();},60000);timer.unref();server.on('close',harbor.close);server.on('close',()=>clearInterval(timer));return server;
 }
 function addresses(port){return Object.entries(networkInterfaces()).flatMap(([name,items])=>items.filter(i=>i.family==='IPv4'&&!i.internal&&!i.address.startsWith('169.254.')&&!/vmware|virtualbox|vEthernet|loopback|tap|wintun/i.test(name)).map(i=>({name,url:`http://${i.address}:${port}`})));}
 if(process.argv[1]===fileURLToPath(import.meta.url)){

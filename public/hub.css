@@ -47,3 +47,5 @@ main,#art{touch-action:pinch-zoom;user-select:none;-webkit-user-select:none}
 @media(max-height:450px){main,#art{touch-action:pan-y pinch-zoom}}
 
 #menu,nav a,#hint{touch-action:manipulation}
+
+@media(max-width:380px){nav a{font-size:11px;white-space:nowrap}nav svg{width:23px}}
