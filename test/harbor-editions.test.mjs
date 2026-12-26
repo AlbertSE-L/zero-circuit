@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {initialize,engine,playerView} from '../harbor/engines.mjs'
 import {editions} from '../harbor/editions.mjs'
-test('edition registry rejects unknown and reference-only entries',()=>{
+test('edition registry rejects unknown entries',()=>{
  assert.equal(new Set(editions.map(x=>x.id)).size,editions.length)
- for(const edition of ['trouble-brewing','__proto__',null,{},''])assert.throws(()=>initialize({},{edition}))
+ for(const edition of ['not-registered','__proto__',null,{},''])assert.throws(()=>initialize({},{edition}))
  for(const {id} of editions.filter(e=>e.active)){
   const r={}
   initialize(r,{edition:id})

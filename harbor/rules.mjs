@@ -64,7 +64,7 @@ function finish(r){
 }
 
 function quota(r){return Math.ceil(live(r).length/2)}
-function nominate(r,i,j){
+export function nominate(r,i,j){
  check(!r.players[i].dead&&!r.ballots.some(x=>x.by===i),'只能由存活者每天提名一次')
  check(Number.isInteger(j)&&r.players[j]&&!r.ballots.some(x=>x.target===j),'该座位今日已被提名')
  const order=indices(r).map(k=>(j+1+k)%r.players.length).filter(k=>!r.players[k].spent)
@@ -72,7 +72,7 @@ function nominate(r,i,j){
  phase(r,'vote')
  note(r,seat(i)+'提名'+seat(j))
 }
-function cast(r,i,yes){
+export function cast(r,i,yes){
  const b=r.ballot
  check(b&&b.order[0]===i&&typeof yes==='boolean','请按座次表决')
  if(yes){b.yes.push(i);if(r.players[i].dead)r.players[i].spent=true}

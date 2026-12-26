@@ -2,7 +2,7 @@
 export const defaultEdition='harbor'
 export const editions=[
  {id:'harbor',title:'暮港信标 · 原创变体',active:true,description:'5–15 人 · 自动、真人或 AI 会话主持'},
- {id:'trouble-brewing',title:'暗流涌动 · 标准版',active:false,description:'仅供查阅 · 尚未接入游戏规则',links:[
+ {id:'trouble-brewing',title:'暗流涌动 · 标准版',active:true,description:'5–15 人 · 测试版 · 需独立真人或 AI 会话主持，不含旅行者',links:[
  ['官方角色表','https://wiki.bloodontheclocktower.com/Trouble_Brewing'],
  ['规则讲解','https://wiki.bloodontheclocktower.com/Rules_Explanation'],
  ['开局准备','https://wiki.bloodontheclocktower.com/Setup'],

@@ -9,7 +9,7 @@ import {randomBytes,createHash} from 'node:crypto'
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
  const root=import.meta.url
- const offline=offlineRoutes('/harbor/',new URL('./',root),['index.html','app.js','editions.mjs','names.mjs','style.css','connection.js'],[])
+ const offline=offlineRoutes('/harbor/',new URL('./',root),['index.html','app.js','editions.mjs','tb-data.mjs','names.mjs','style.css','connection.js'],[])
  let timer
  function extension({rooms,save,dir,backup}){
   let retry=0,cleanup=0
@@ -92,14 +92,14 @@ export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
    }
    leases.set(b.code,{id:b.session,until:Date.now()+15000})
    const {phase,night,log,audit,job,deadline,decoy,code,requested}=r
-   return {edition:edition(r.edition).id,threads:r.threads||[],paused:r.paused,hosting:r.hosting,draft:r.draft?{...r.draft,roles,undo:!!r.undoDraft}:null,step:r.step,events:r.events||[],mask:roles[r.mask],bluffs:r.bluffs?.map(k=>roles[k]),phase,night,log,audit,job,deadline,decoy,code,requested,now:Date.now(),
+   return {turn:r.turn,edition:edition(r.edition).id,threads:r.threads||[],paused:r.paused,hosting:r.hosting,draft:r.draft?{...r.draft,roles,undo:!!r.undoDraft}:null,step:r.step,events:r.events||[],mask:roles[r.mask],bluffs:r.bluffs?.map(k=>roles[k]),phase,night,log,audit,job,deadline,decoy,code,requested,now:Date.now(),
     players:r.players.map(p=>({state:status(p,night),used:!!p.used,name:p.name,role:roles[p.role],dead:p.dead,action:p.action,mail:p.mail}))}
   }
   return {tick,desk,invite}
  }
  const route=roomsHandler(dataDir,sweeps,allow,{game:'harbor',store,root,offline,check,initialize,move:(r,i,b)=>engine(r).move(r,i,b),view:playerView,limit:r=>engine(r).limit(r),initPlayer:()=>({dead:false,mail:[],action:null}),extension})
  function handle(req,res,path){
-  if(req.method==='GET'&&['/harbor/names.mjs','/harbor/editions.mjs'].includes(path)){
+  if(req.method==='GET'&&['/harbor/tb-data.mjs','/harbor/names.mjs','/harbor/editions.mjs'].includes(path)){
    res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-cache'})
    res.end(readFileSync(new URL(path.slice(8),root)));return
   }

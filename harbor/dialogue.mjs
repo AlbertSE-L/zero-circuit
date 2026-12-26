@@ -15,7 +15,7 @@ export function visible(r,i){
  return {held:blocked(r),paused:!!r.paused,...(host?{delay:r.delay||0}:{}),
   inbox:(r.threads||[]).filter(t=>t.owner===i).map(({id,messages,closed,waiting,claim})=>({id,messages,closed,waiting,claim}))}
 }
-export function contact(r,i,b){
+export function contact(r,i,b,publish=announce){
  const host=i===(r.host??0)
  if(['pause','resume'].includes(b.cmd)){
   ensure(host&&!['done','lobby'].includes(r.phase))
@@ -31,9 +31,9 @@ export function contact(r,i,b){
    const {actor,target,kind}=b
    ensure(i===actor||host)
    const copy=structuredClone(r)
-   announce(copy,b)
+   publish(copy,b)
    t.claim={actor,target,kind}
-   t.messages.push({text:copy.log.at(-1)})
+   t.messages.push({text:copy.log[r.log.length]})
   }else t.messages.push({text:clean(b.text)})
   r.threads.push(t)
  }else{
@@ -42,7 +42,7 @@ export function contact(r,i,b){
   if(b.cmd==='withdraw')t.closed=true
   else if(b.cmd==='confirm'){
    ensure(t.claim&&t.waiting==='confirm'&&!r.paused&&!open(r).some(x=>x!==t&&x.block&&!x.claim))
-   announce(r,{...t.claim,step:r.step})
+   publish(r,{...t.claim,step:r.step})
    t.closed=true
   }else{
    ensure(t.waiting==='player'&&t.messages.length<30)
