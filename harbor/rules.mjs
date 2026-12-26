@@ -1,3 +1,4 @@
+import {draft,revise} from './setup.mjs'
 import {readiness} from '../shared/lobby.mjs'
 import {exchange} from '../shared/swap.mjs'
 import {status,death,event} from './events.mjs'
@@ -18,13 +19,25 @@ const drawn=p=>p.role===5?(p.mask??1):p.role
 function start(r){
  check(!r.swap,'请先处理换座申请')
  check(!r.fixed||r.players.length===8,'固定版需要八人')
- const {deck,mask,bluffs}=deal(r.players.length,r.fixed?'classic':r.mode,r.options)
+ r.draft=draft(r)
+ r.log=[];r.audit=[];r.night=0
+ phase(r,'setup')
+ if(!r.hosting||r.hosting==='auto')dealDraft(r)
+}
+export function configure(r,b){
+ check(r.phase==='setup'&&r.step===b.step&&r.draft,'开局配置已失效')
+ if(b.op==='confirm')dealDraft(r)
+ else revise(r,b)
+}
+function dealDraft(r){
+ const {deck,mask,bluffs,decoy}=r.draft
+ r.draft=r.undoDraft=null
  Object.assign(r,{mask,bluffs,events:[],escort:null,anchor:null,executedDeath:null})
  r.swap=null
- for(const p of r.players)Object.assign(p,{role:deck.splice(randomInt(deck.length),1)[0],poisonedOn:null,used:false,dead:false,spent:false,mail:[],action:null})
+ for(const p of r.players)Object.assign(p,{role:deck.shift(),poisonedOn:null,used:false,dead:false,spent:false,mail:[],action:null})
  Object.assign(r,{night:0,log:[],audit:[],job:null,requested:false,winner:null,ban:null,deadline:null,previous:null})
  for(const p of r.players)p.mask=p.role===5?r.mask:null
- r.decoy=random(indices(r).filter(i=>!evil(r,i)))
+ r.decoy=decoy
  night(r)
 }
 function night(r){
@@ -168,6 +181,11 @@ export function move(r,i,b){
  check(b.step===r.step)
  const {cmd,j}=b,ps=r.players,host=i===(r.host??0)
  if(exchange(r,i,cmd,j))return
+ if(host&&r.phase==='lobby'&&cmd==='hosting'){
+  check(['auto','human','ai'].includes(b.hosting))
+  r.hosting=b.hosting;phase(r,'lobby');return
+ }
+ if(host&&r.phase==='setup'&&cmd==='autoDeal'){dealDraft(r);return}
  if(host&&r.phase==='lobby'&&cmd==='mode'){
   const mode=b.mode??(b.fixed?'classic':'tide')
   check(Object.hasOwn(presets,mode)&&typeof mode==='string','未知版型')
@@ -202,12 +220,13 @@ export function move(r,i,b){
  }
 }
 function reset(r){
+ r.draft=r.undoDraft=null
  r.events=[];r.escort=null;r.anchor=null;r.decoy=null;r.swap=null;r.mask=null;r.bluffs=[];phase(r,'lobby');r.ballots=[];r.ballot=null;r.job=null;r.deadline=null;r.requested=false;r.log=[];r.audit=[];r.night=0;r.winner=null
  for(const p of r.players){delete p.role;delete p.mask;delete p.poisonedOn;delete p.used;p.dead=false;p.spent=false;p.mail=[];p.action=null}
 }
 export function view(r,i){
  const {code,phase,step,v,night,online,requested,winner,log}=r
- const p=r.players[i],done=phase==='done',playing=phase!=='lobby'
+ const p=r.players[i],done=phase==='done',playing=!['lobby','setup'].includes(phase)
  const players=r.players.map((x,j)=>({name:x.name,dead:phase==='review'?(r.job.actions[j]===null):!!x.dead,
    spent:!!x.spent,role:done?roles[x.role]:undefined}))
  const waiting=phase==='vote'&&r.ballot?[r.ballot.order[0]]:phase==='night'?live(r).filter(j=>r.players[j].action===null):[]
@@ -215,7 +234,7 @@ export function view(r,i){
  const mode=r.fixed?'classic':r.mode||'tide'
  let issue='',warnings=[]
  if(!playing&&r.players.length>=5)try{warnings=deal(r.players.length,mode,r.options).warnings}catch(e){issue=e.message}
- return {...readiness(r),mode,options:r.options,issue,warnings,host:r.host??0,swap:r.swap,ballot:r.ballot,ballots:r.ballots||[],threshold:Math.ceil(players.filter(x=>!x.dead).length/2),fixed:!!r.fixed,invited:i===(r.host??0)&&!!(r.invite||r.grant),code,phase,step,v,night,...(i===(r.host??0)?{online:!!online,disconnected:!!r.disconnected,
+ return {...readiness(r),hosting:r.hosting||"auto",mode,options:r.options,issue,warnings,host:r.host??0,swap:r.swap,ballot:r.ballot,ballots:r.ballots||[],threshold:Math.ceil(players.filter(x=>!x.dead).length/2),fixed:!!r.fixed,invited:i===(r.host??0)&&!!(r.invite||r.grant),code,phase,step,v,night,...(i===(r.host??0)?{online:!!online,disconnected:!!r.disconnected,
    lastManual:!!r.audit?.at(-1)?.manual,
    review:r.job?{started:r.job.started,deadline:r.deadline,now:Date.now()}:null}:{} ),winner,log,me:i,players,waiting:phase==='night'?waiting.filter(j=>j===i):waiting,waitingCount:waiting.length,
   task:task(r,i),mail:p.mail,identity:playing?{name:roles[role],tip:role===9&&r.players.length===12?'奇数夜获知顺时针最近存活邻座是否属于暗方。':tips[role],side:evil(r,i)?'暗':'明',

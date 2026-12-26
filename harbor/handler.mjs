@@ -2,7 +2,7 @@ import {announce,status} from './events.mjs'
 import {configuredArchive} from './archive.mjs'
 import {roomsHandler} from '../shared/rooms.mjs'
 import {offlineRoutes} from '../shared/offline.mjs'
-import {check,move,view,roles,settle} from './rules.mjs'
+import {check,move,view,roles,settle,configure} from './rules.mjs'
 import {randomBytes,createHash} from 'node:crypto'
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
@@ -80,14 +80,14 @@ export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
      if(r.job)settle(r,null,null)
      save(r);return {closed:true}
     }
-    if(b.cmd==='announce'){announce(r,b);save(r)}else if(b.cmd==='judge'){
+    if(b.cmd==='setup'){configure(r,b);save(r)}else if(b.cmd==='announce'){announce(r,b);save(r)}else if(b.cmd==='judge'){
      check(r.job&&r.job.id===b.id,'过期裁决，已拒绝')
      settle(r,b.values,b.reason);save(r)
     }else check(b.cmd==='read')
    }
    leases.set(b.code,{id:b.session,until:Date.now()+15000})
    const {phase,night,log,audit,job,deadline,decoy,code,requested}=r
-   return {step:r.step,events:r.events||[],mask:roles[r.mask],bluffs:r.bluffs?.map(k=>roles[k]),phase,night,log,audit,job,deadline,decoy,code,requested,now:Date.now(),
+   return {hosting:r.hosting,draft:r.draft?{...r.draft,roles,undo:!!r.undoDraft}:null,step:r.step,events:r.events||[],mask:roles[r.mask],bluffs:r.bluffs?.map(k=>roles[k]),phase,night,log,audit,job,deadline,decoy,code,requested,now:Date.now(),
     players:r.players.map(p=>({state:status(p,night),used:!!p.used,name:p.name,role:roles[p.role],dead:p.dead,action:p.action,mail:p.mail}))}
   }
   return {tick,desk,invite}
