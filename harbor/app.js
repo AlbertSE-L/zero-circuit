@@ -64,7 +64,7 @@ function players(){
   const label=$('deskState'),panel=$('deskStatus')
   if(!label||!panel||!r)return
   const now=Date.now()+offset,q=r.review
-  const late=q&&now-q.started>=30000
+  const late=q&&q.deadline!=null&&now-q.started>=30000
   const warn=r.delay||r.disconnected||late
   label.textContent=r.delay?(r.delay===2?'主持待办已超过两分钟':'主持待办超过一分钟，请检查连接'):r.disconnected?'说书人断联':late?'裁决响应延迟':q&&r.online?'等待裁决':r.online?(r.lastManual?'已连接 · 上次已裁决':'控制台已连接'):r.hosting!=='auto'?'等待主持接入':r.invited?'等待连接 · 自动托管':'自动托管'
   panel.classList.toggle('warning',!!warn)
@@ -99,7 +99,7 @@ function players(){
    if(host)out+=btn(r.paused?'resume':'pause',r.paused?'恢复对局':'暂停对局')
    if(r.hosting!=='auto'&&phase!=='setup'){
     const t=r.inbox.find(x=>!x.closed)
-    out+=btn('private','私密咨询'+(t?' · 有待办':''))
+    out+=btn('private','私密咨询'+(t?(t.waiting?' · 请回应':' · 等待主持'):r.inbox.length?' · 查看记录':''))
     if(!t&&['day','nominate'].includes(phase))out+=publicPanel(r,true)
    }
   }
@@ -151,7 +151,7 @@ function players(){
   if(cmd==='join'&&JSON.parse(localStorage.getItem('harbor-seat')||'null')?.code===$('code').value.trim())return location.assign('?room='+$('code').value.trim())
   if(['create','join'].includes(cmd))return net.send(cmd,{name:$('name').value.trim(),code:$('code').value.trim()})
   if(cmd.startsWith('host-'))return net.send('hosting',{hosting:cmd.slice(5)})
-  if(cmd==='autoDeal'&&!confirm('按已保存配置发牌并入夜？此操作不可撤销。'))return
+  if(cmd==='autoDeal'&&!confirm('跳过主持审核，按当前已保存的配置发牌并入夜？此操作不可撤销。'))return
   if(cmd==='private'){
    const t=r.inbox.find(x=>!x.closed)
    const history=r.inbox.slice(-5).flatMap(x=>x.messages.map(m=>(m.desk?'主持':'我')+' · '+m.text)).join('\n')
@@ -249,7 +249,7 @@ function desk(){
   app.querySelector('[data-do=attach]').textContent=ticket?'领取邀请并主持':'恢复主持'
  }
  async function call(cmd,data={}){
-  if(busy)return
+  if(busy){if(cmd!=='read')toast('正在同步，请稍后重试');return}
   busy=true
   try{
    if(cmd==='attach'&&ticket&&!auth.grant){
@@ -271,6 +271,7 @@ function desk(){
    deadline=r.deadline?Date.now()+r.deadline-r.now:0
    const sig=JSON.stringify({...r,now:0})
    if(signature===sig)return
+   if(cmd==='read'&&r.draft&&state?.draft&&state.step===r.step&&state.paused===r.paused)return
    state=r;signature=sig;job=r.job;deskStep=r.step
    $('view').innerHTML='<h2>'+r.code+' · '+phases[r.phase]+'　'+(r.night?'第'+r.night+'轮':'')+'</h2>'+
     '<p>存活 '+r.players.filter(p=>!p.dead).length+' 人　'+(r.mask?' · 梦中身份 '+r.mask:'')+(r.bluffs?.length?' · 伪装 '+r.bluffs.join('、'):'')+(r.decoy!=null?'假信标 '+seat(r.decoy):'')+'</p>'+
@@ -291,6 +292,8 @@ function desk(){
   }
   if(cmd?.startsWith('draft-')&&active){
    const [,op,k]=cmd.split('-'),d=state.draft
+   const dirty=Array.from($('view').querySelectorAll('select')).some(el=>!el.selectedOptions[0]?.defaultSelected)
+   if(dirty&&op!=='edit')return toast('有未保存的改动，请先保存或还原选择')
    if(op==='confirm'&&!confirm('已核对保存的身份、假信标与伪装，立即发牌？'))return
    const val=id=>Number($(id).value)
    const data=op==='edit'?{deck:d.deck.map((_,i)=>val('d'+i)),mask:d.mask==null?null:val('mask'),bluffs:d.bluffs.map((_,i)=>val('b'+i)),decoy:val('decoy')}:{i:Number(k)}
