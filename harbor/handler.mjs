@@ -19,12 +19,12 @@ export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
    const original=rooms.get(code),now=Date.now()
    if(!original)return
    const lost=original.online&&!(leases.get(code)?.until>now)
-   const due=original.phase==='review'&&original.deadline<=now
+   const due=original.phase==='review'&&original.deadline!=null&&original.deadline<=now
    if(!lost&&!due)return
    const r=structuredClone(original)
    if(lost){
     r.online=false;r.disconnected=true;leases.delete(code)
-    if(r.job&&!due&&!r.job.grace){r.deadline=Math.max(r.deadline,now+120000);r.job.grace=true}
+    if(r.job&&r.deadline!=null&&!due&&!r.job.grace){r.deadline=Math.max(r.deadline,now+120000);r.job.grace=true}
    }
    if(due)settle(r,null,null,now)
    save(r)
@@ -47,7 +47,7 @@ export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
    r.grant=null;r.invite=ticket?hash(ticket):null;r.expires=Date.now()+30*60000
    r.online=false;leases.delete(r.code)
    r.disconnected=!!ticket&&!!(original.online||original.disconnected||original.job)
-   if(r.job){
+   if(r.job&&r.deadline!=null){
     if(ticket)r.deadline=Math.max(r.deadline,Date.now()+120000)
     else settle(r,null,null)
    }
@@ -71,13 +71,13 @@ export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
    if(b.cmd==='attach'){
     check(!old||old.id===b.session||b.replace===true,'另一控制台在线，请确认接管')
     r.online=true;r.requested=false;r.disconnected=false
-    if(r.job&&!r.job.reconnected){r.deadline=Math.max(r.deadline,Date.now()+90000);r.job.reconnected=true}
+    if(r.job&&r.deadline!=null&&!r.job.reconnected){r.deadline=Math.max(r.deadline,Date.now()+90000);r.job.reconnected=true}
     save(r)
    }else{
     check(old?.id===b.session,'连接失效，请重新接管')
     if(b.cmd==='drop'){
      leases.delete(b.code);r.online=false;r.disconnected=false
-     if(r.job)settle(r,null,null)
+     if(r.job&&r.deadline!=null)settle(r,null,null)
      save(r);return {closed:true}
     }
     if(b.cmd==='setup'){configure(r,b);save(r)}else if(b.cmd==='announce'){announce(r,b);save(r)}else if(b.cmd==='judge'){

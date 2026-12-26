@@ -117,6 +117,7 @@ function resolve(r,now){
  event(r,'nightEffects',{poison,guard,attack,escort,anchor,blocked})
  r.anchor=null;r.escort=null
  if(attack!==null&&!blocked)death(r,attack,'attack')
+ // Rebuild eligibility after deaths. Submitted targets are intents only.
  const living=live(r),fixed=[],choices=[]
  for(const i of living){
   const p=ps[i],role=drawn(p),n=living.indexOf(i)
@@ -158,6 +159,11 @@ function resolve(r,now){
  r.job={id:randomUUID(),night:r.night,poison,guard,attack,blocked,choices,fixed,started:now,
   actions:ps.map(p=>p.action)}
  phase(r,'review')
+ if(['ai','human'].includes(r.hosting)){
+  r.deadline=null
+  if(!choices.length)settle(r,null,null,now)
+  return
+ }
  r.deadline=now+(r.online?90000:r.disconnected?120000:3000)
 }
 export function settle(r,values,reason,now=Date.now()){
@@ -165,12 +171,12 @@ export function settle(r,values,reason,now=Date.now()){
  check(r.phase==='review'&&job)
  const manual=values!==null
  if(manual){
-  check(now<r.deadline&&r.online,'裁决已过期')
+  check((r.deadline==null||now<r.deadline)&&r.online,'裁决已过期')
   check(Array.isArray(values)&&values.length===job.choices.length&&job.choices.every((q,i)=>q.options.includes(values[i])),'裁决超出合法范围')
   check(typeof reason==='string'&&reason.trim()&&reason.length<=160,'请填写裁决理由')
  }
  const results=[...job.fixed,...job.choices.map((q,i)=>({...q,given:manual?values[i]:q.auto}))]
- for(const q of results)tell(r,q.i,q.label+' · '+q.given)
+ for(const q of results)if(!r.players[q.i].dead)tell(r,q.i,q.label+' · '+q.given)
  const {choices,fixed,...record}=job
  r.audit.push({...record,results,manual,reason:manual?reason:'自动托管',duration:now-job.started})
  r.job=null;r.deadline=null
@@ -203,7 +209,7 @@ export function move(r,i,b){
  }
  if(host&&cmd==='stop'){reset(r);return}
  if(host&&((cmd==='start'&&r.phase==='lobby')||(cmd==='again'&&r.phase!=='lobby'))){start(r);return}
- if(host&&r.phase==='review'&&cmd==='extend'){r.deadline+=60000;return}
+ if(host&&r.phase==='review'&&r.deadline!=null&&cmd==='extend'){r.deadline+=60000;return}
  if(host&&r.phase==='review'&&cmd==='fallback'){settle(r,null,null);return}
  if(host&&cmd==='vote'&&r.phase==='day'){
   r.ballots=[];r.ballot=null;phase(r,'nominate');for(const p of ps)p.action=null;return
