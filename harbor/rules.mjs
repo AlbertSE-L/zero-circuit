@@ -1,3 +1,4 @@
+import {blocked,contact,visible} from './dialogue.mjs'
 import {draft,revise} from './setup.mjs'
 import {readiness} from '../shared/lobby.mjs'
 import {exchange} from '../shared/swap.mjs'
@@ -19,13 +20,13 @@ const drawn=p=>p.role===5?(p.mask??1):p.role
 function start(r){
  check(!r.swap,'请先处理换座申请')
  check(!r.fixed||r.players.length===8,'固定版需要八人')
- r.draft=draft(r)
+ r.setupAt=Date.now();r.draft=draft(r)
  r.log=[];r.audit=[];r.night=0
  phase(r,'setup')
  if(!r.hosting||r.hosting==='auto')dealDraft(r)
 }
 export function configure(r,b){
- check(r.phase==='setup'&&r.step===b.step&&r.draft,'开局配置已失效')
+ check(!r.paused&&r.phase==='setup'&&r.step===b.step&&r.draft,'开局配置已失效')
  if(b.op==='confirm')dealDraft(r)
  else revise(r,b)
 }
@@ -168,7 +169,7 @@ function resolve(r,now){
 }
 export function settle(r,values,reason,now=Date.now()){
  const job=r.job
- check(r.phase==='review'&&job)
+ check(!blocked(r)&&r.phase==='review'&&job)
  const manual=values!==null
  if(manual){
   check((r.deadline==null||now<r.deadline)&&r.online,'裁决已过期')
@@ -186,6 +187,8 @@ export function settle(r,values,reason,now=Date.now()){
 export function move(r,i,b){
  check(b.step===r.step)
  const {cmd,j}=b,ps=r.players,host=i===(r.host??0)
+ if(contact(r,i,b))return
+ if(blocked(r)&&!['stop','kick','leave'].includes(cmd))throw Error('请等待主持处理或恢复')
  if(exchange(r,i,cmd,j))return
  if(host&&r.phase==='lobby'&&cmd==='hosting'){
   check(['auto','human','ai'].includes(b.hosting))
@@ -226,6 +229,7 @@ export function move(r,i,b){
  }
 }
 function reset(r){
+ r.paused=false;r.threads=[];r.delay=0
  r.draft=r.undoDraft=null
  r.events=[];r.escort=null;r.anchor=null;r.decoy=null;r.swap=null;r.mask=null;r.bluffs=[];phase(r,'lobby');r.ballots=[];r.ballot=null;r.job=null;r.deadline=null;r.requested=false;r.log=[];r.audit=[];r.night=0;r.winner=null
  for(const p of r.players){delete p.role;delete p.mask;delete p.poisonedOn;delete p.used;p.dead=false;p.spent=false;p.mail=[];p.action=null}
@@ -240,7 +244,7 @@ export function view(r,i){
  const mode=r.fixed?'classic':r.mode||'tide'
  let issue='',warnings=[]
  if(!playing&&r.players.length>=5)try{warnings=deal(r.players.length,mode,r.options).warnings}catch(e){issue=e.message}
- return {...readiness(r),hosting:r.hosting||"auto",mode,options:r.options,issue,warnings,host:r.host??0,swap:r.swap,ballot:r.ballot,ballots:r.ballots||[],threshold:Math.ceil(players.filter(x=>!x.dead).length/2),fixed:!!r.fixed,invited:i===(r.host??0)&&!!(r.invite||r.grant),code,phase,step,v,night,...(i===(r.host??0)?{online:!!online,disconnected:!!r.disconnected,
+ return {...visible(r,i),...readiness(r),hosting:r.hosting||"auto",mode,options:r.options,issue,warnings,host:r.host??0,swap:r.swap,ballot:r.ballot,ballots:r.ballots||[],threshold:Math.ceil(players.filter(x=>!x.dead).length/2),fixed:!!r.fixed,invited:i===(r.host??0)&&!!(r.invite||r.grant),code,phase,step,v,night,...(i===(r.host??0)?{online:!!online,disconnected:!!r.disconnected,
    lastManual:!!r.audit?.at(-1)?.manual,
    review:r.job?{started:r.job.started,deadline:r.deadline,now:Date.now()}:null}:{} ),winner,log,me:i,players,waiting:phase==='night'?waiting.filter(j=>j===i):waiting,waitingCount:waiting.length,
   task:task(r,i),mail:p.mail,identity:playing?{name:roles[role],tip:role===9&&r.players.length===12?'奇数夜获知顺时针最近存活邻座是否属于暗方。':tips[role],side:evil(r,i)?'暗':'明',

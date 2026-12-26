@@ -1,3 +1,4 @@
+import {blocked,respond,monitor} from './dialogue.mjs'
 import {announce,status} from './events.mjs'
 import {configuredArchive} from './archive.mjs'
 import {roomsHandler} from '../shared/rooms.mjs'
@@ -19,9 +20,11 @@ export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
    const original=rooms.get(code),now=Date.now()
    if(!original)return
    const lost=original.online&&!(leases.get(code)?.until>now)
-   const due=original.phase==='review'&&original.deadline!=null&&original.deadline<=now
-   if(!lost&&!due)return
+   const delay=monitor(original,now)
+   const due=!blocked(original)&&original.phase==='review'&&original.deadline!=null&&original.deadline<=now
+   if(!lost&&!due&&delay===(original.delay||0))return
    const r=structuredClone(original)
+   r.delay=delay
    if(lost){
     r.online=false;r.disconnected=true;leases.delete(code)
     if(r.job&&r.deadline!=null&&!due&&!r.job.grace){r.deadline=Math.max(r.deadline,now+120000);r.job.grace=true}
@@ -47,7 +50,7 @@ export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
    r.grant=null;r.invite=ticket?hash(ticket):null;r.expires=Date.now()+30*60000
    r.online=false;leases.delete(r.code)
    r.disconnected=!!ticket&&!!(original.online||original.disconnected||original.job)
-   if(r.job&&r.deadline!=null){
+   if(!blocked(r)&&r.job&&r.deadline!=null){
     if(ticket)r.deadline=Math.max(r.deadline,Date.now()+120000)
     else settle(r,null,null)
    }
@@ -77,17 +80,17 @@ export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
     check(old?.id===b.session,'连接失效，请重新接管')
     if(b.cmd==='drop'){
      leases.delete(b.code);r.online=false;r.disconnected=false
-     if(r.job&&r.deadline!=null)settle(r,null,null)
+     if(!blocked(r)&&r.job&&r.deadline!=null)settle(r,null,null)
      save(r);return {closed:true}
     }
-    if(b.cmd==='setup'){configure(r,b);save(r)}else if(b.cmd==='announce'){announce(r,b);save(r)}else if(b.cmd==='judge'){
+    if(b.cmd==='respond'){respond(r,b);save(r)}else if(b.cmd==='setup'){configure(r,b);save(r)}else if(b.cmd==='announce'){check(!blocked(r)&&!['human','ai'].includes(r.hosting),'请由玩家发起');announce(r,b);save(r)}else if(b.cmd==='judge'){
      check(r.job&&r.job.id===b.id,'过期裁决，已拒绝')
      settle(r,b.values,b.reason);save(r)
     }else check(b.cmd==='read')
    }
    leases.set(b.code,{id:b.session,until:Date.now()+15000})
    const {phase,night,log,audit,job,deadline,decoy,code,requested}=r
-   return {hosting:r.hosting,draft:r.draft?{...r.draft,roles,undo:!!r.undoDraft}:null,step:r.step,events:r.events||[],mask:roles[r.mask],bluffs:r.bluffs?.map(k=>roles[k]),phase,night,log,audit,job,deadline,decoy,code,requested,now:Date.now(),
+   return {threads:r.threads||[],paused:r.paused,hosting:r.hosting,draft:r.draft?{...r.draft,roles,undo:!!r.undoDraft}:null,step:r.step,events:r.events||[],mask:roles[r.mask],bluffs:r.bluffs?.map(k=>roles[k]),phase,night,log,audit,job,deadline,decoy,code,requested,now:Date.now(),
     players:r.players.map(p=>({state:status(p,night),used:!!p.used,name:p.name,role:roles[p.role],dead:p.dead,action:p.action,mail:p.mail}))}
   }
   return {tick,desk,invite}
