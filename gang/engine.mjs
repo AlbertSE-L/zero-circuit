@@ -1,5 +1,6 @@
 import {readiness} from '../shared/lobby.mjs'
-import {randomInt,randomUUID} from 'node:crypto';
+import {randomInt} from '../shared/draw.mjs'
+import {randomUUID} from 'node:crypto'
 export const types=['高牌','一对','两对','三条','顺子','同花','葫芦','四条','同花顺'];
 export const mods={
   suited:['增益','同色电报','公开每人的两张底牌是否同花色'],

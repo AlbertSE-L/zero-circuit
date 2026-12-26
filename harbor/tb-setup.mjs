@@ -1,5 +1,5 @@
 import {roles,counts,group} from './tb-data.mjs'
-import {randomInt} from 'node:crypto'
+import {randomInt} from '../shared/draw.mjs'
 const ids=roles.map((_,i)=>i)
 export function sample(a,n=1){
  const pool=[...a],out=[]

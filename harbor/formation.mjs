@@ -1,4 +1,4 @@
-import {randomInt} from 'node:crypto'
+import {randomInt} from '../shared/draw.mjs'
 // Original harbor crews. Keep the original eight-seat crew at eight.
 export const extra=['望楼员','巡岸员','报时员','夜航员','逐浪客','雾笛手','暗礁客']
 export const tips=['每夜知道存活暗方人数。','每夜知道最近的顺时针存活邻座是否属于暗方。','每夜知道上一日是否有暗方投给被放逐者。','每夜知道暗方是否相邻（仅看存活座位）。','明方。无夜间技能。','暗方。你在场时，测光员也会把你读作亮。','暗方。每夜获知巡堤人是否仍在场。']

@@ -1,5 +1,6 @@
 import {readiness} from '../shared/lobby.mjs'
-import {randomInt,randomBytes} from 'node:crypto';
+import {randomInt} from '../shared/draw.mjs'
+import {randomBytes} from 'node:crypto'
 import skillModules from './skills.mjs';
 export const rulesInfo={id:'ordered-pairs-v1',name:'有序回路',version:'1.0',minPlayers:2,maxPlayers:5};
 const uid=()=>randomBytes(8).toString('hex');

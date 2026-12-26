@@ -76,9 +76,9 @@ export const adapters={
    const mine=tiles.filter(t=>t.owner===String(i))
    if(!mine.length)return cmd(i,'pass')
    const own=pick(mine),other=tiles.filter(t=>t.owner!==own.owner&&t.value===own.value)
-   return cmd(i,other.length?'pair':'solo',{own:own.slot,target:other.length?pick(other):null})
+   return cmd(i,other.length?'pair':'solo',{own:own.slot,target:other.length?((t)=>[t.owner,t.slot])(pick(other)):null})
   },
-  apply(r,a){circuit.applyAction(r.game,r.players,String(a.i),{type:a.cmd,ownId:r.players[a.i].hand[a.own-1]?.id,targetId:a.target?.id})}
+  apply(r,a){circuit.applyAction(r.game,r.players,String(a.i),{type:a.cmd,ownId:r.players[a.i].hand[a.own-1]?.id,targetId:a.target?r.players[a.target[0]].hand[a.target[1]-1].id:undefined})}
  },
  gang:{
   range:[3,6],
@@ -146,9 +146,16 @@ export const adapters={
   choose(r,{random}){
    for(const [i,p] of r.players.entries()){
     const move=roseEngine().autoMoveFor(r,p.id,random)
-    if(move)return cmd(i,move.type,{move})
+    if(move){
+     if(move.cardId){move.index=p.hand.findIndex(c=>c.id===move.cardId);delete move.cardId}
+     return cmd(i,move.type,{move})
+    }
    }
   },
-  apply:(r,a)=>roseEngine().applyMoveInPlace(r,a.move)
+  apply(r,a){
+   const {index,...move}=a.move
+   if(index!=null)move.cardId=r.players[a.i].hand[index].id
+   roseEngine().applyMoveInPlace(r,move)
+  }
  }
 }

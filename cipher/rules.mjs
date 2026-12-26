@@ -1,5 +1,6 @@
 import {readiness} from '../shared/lobby.mjs'
-import {randomInt,randomUUID} from 'node:crypto'
+import {randomInt} from '../shared/draw.mjs'
+import {randomUUID} from 'node:crypto'
 import words from './words.mjs'
 export function check(ok,msg){if(!ok)throw Error(msg)}
 function shuffle(list){

@@ -1,7 +1,8 @@
 import {readiness} from '../shared/lobby.mjs'
 // Adapted from indie-avalon game-engine.ts and game-handler.ts, MIT.
 // Transport, validation, reveal phase and safe public views are modified here.
-import {randomInt,randomUUID} from 'node:crypto';
+import {randomInt} from '../shared/draw.mjs'
+import {randomUUID} from 'node:crypto'
 import {roles,playerRules,configure} from './config.mjs';
 
 export function shuffle(array){

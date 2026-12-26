@@ -4,7 +4,8 @@ import {readiness} from '../shared/lobby.mjs'
 import {exchange} from '../shared/swap.mjs'
 import {status,death,event} from './events.mjs'
 import {deal,dark,presets,extra,tips as extraTips} from './formation.mjs'
-import {randomInt,randomUUID} from 'node:crypto'
+import {randomInt} from '../shared/draw.mjs'
+import {randomUUID} from 'node:crypto'
 export const roles=['档案员','听潮人','测光员','巡堤人','记录员','雾中客','扰频者','熄灯人',...extra,'西岸哨','双桅哨','东岸哨','远灯哨','引航员','锚卫']
 const tips=['首夜获得一对座位，其中一人是巡堤人。','每夜获知左右最近两个存活邻座中的暗方人数。','每夜选两人，检测是否含熄灯人或固定假信标。','每夜守护一名其他玩家，抵挡夜袭。','每夜得知上日因放逐死亡者的身份。','你收到的邻座读数可能失真。','每夜选一名其他玩家，使其能力失效或信息受扰。','从第二夜起选择一名其他玩家发动夜袭。',...extraTips,'每夜获知逆时针最近存活者是否为暗方。','每夜获知最近两名存活邻座是否同阵营。','每夜获知顺时针第二位存活者是否为暗方。','每夜获知逆时针第二位存活者是否为暗方。','限一次，白天请主持登记引航，为另一人抵挡次夜夜袭。受扰时仍消耗机会。','当日有人获票提名你但无人被放逐时，次夜可抵挡一次夜袭。']
 export function check(ok,msg='操作已失效，请同步'){if(!ok)throw Error(msg)}

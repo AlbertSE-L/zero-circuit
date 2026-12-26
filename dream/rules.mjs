@@ -1,5 +1,6 @@
 import {readiness} from '../shared/lobby.mjs'
-import {randomInt,randomUUID} from 'node:crypto'
+import {randomInt} from '../shared/draw.mjs'
+import {randomUUID} from 'node:crypto'
 export function check(ok,msg='操作已过期，请刷新'){if(!ok)throw Error(msg)}
 function mix(a){
  for(let i=a.length-1;i>0;i--){

@@ -1,4 +1,5 @@
-import {randomInt,randomUUID} from 'node:crypto'
+import {randomInt} from '../shared/draw.mjs'
+import {randomUUID} from 'node:crypto'
 import {deal,validate,dark} from './formation.mjs'
 function verify(d,n){
  d.warnings=validate(n,d.deck,d.mask,d.bluffs)
