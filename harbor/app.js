@@ -1,3 +1,4 @@
+import * as tb from './tb-data.mjs'
 import {editions,edition,defaultEdition} from './editions.mjs'
 import {aliases,catalog,display,describe} from './names.mjs'
 import {transport} from './connection.js'
@@ -36,12 +37,23 @@ async function share(code,ticket){
  if(navigator.share)return await navigator.share({title:'暮港信标',...(ticket?{text}:{url})});await navigator.clipboard.writeText(text);toast(ticket?'一次性说书人链接已复制':'玩家链接已复制')}
  catch(e){if(e.name!=='AbortError')prompt('复制完整邀请',text)}
 }
+const standard=r=>r?.edition==='trouble-brewing'
+const handbook=document.createElement('details')
+handbook.id='tbGuide'
+handbook.innerHTML='<summary>暗流涌动 · 角色与规则</summary><p>依次完成夜间提示。白天讨论、提名、顺时针表决。赞成票达到存活人数一半（上取整）且唯一最高才处决。死人保留一票。恶魔死亡且无人继任时善良获胜，剩两人且恶魔存活时邪恶获胜。特殊角色可改变结果。</p><p>全角色参考，非本局名单。醉酒、中毒者能力失效，所得信息可能不实。旅行者暂未启用。</p>'+tb.groups.map((g,j)=>'<h3>'+g+'</h3>'+tb.roles.map((k,i)=>tb.group(i)===j?'<p><b>'+k+'</b>　'+tb.tips[i]+'</p>':'').join('')).join('')
+$('guide').after(handbook)
+handbook.hidden=true
+function showGuide(id){
+ $('guide').hidden=id!=='harbor'
+ handbook.hidden=id!=='trouble-brewing'
+}
 const modes={tide:'潮汐',classic:'经典八人',calm:'晴港',storm:'风暴',custom:'自选'}
 function readyBar(r){
  const ok=r.readySeats[r.me],make=btn
  return '<section class="panel"><b>准备 '+(r.players.length-r.waitingNames.length)+' / '+r.players.length+'</b> '+make(ok?'unprepare':'prepare',ok?'取消准备':'我已准备')+(r.waitingNames.length?'<p>等待 '+r.waitingNames.map(esc).join('、')+'</p>':' · 全员已准备')+'</section>'
 }
 function configuration(r,host){
+ if(standard(r))return '<p>需要独立说书人。全员准备后由房主启动配席，主持确认后发牌。</p>'+(r.players.length>=5?'<p>'+tb.counts(r.players.length).map((v,i)=>tb.groups[i]+' '+v).join(' · ')+'（基础配比）</p>':'')
  const mode=r.mode||'tide',o=r.options||{}
  const controls=Object.entries(modes).map(([k,v])=>btn('mode-'+k,v,k===mode?'primary':'',k==='classic'&&r.players.length>8)).join('')
  const toggles=mode==='custom'?['drunk','powers'].map((k,i)=>btn(k,['醉酒','额外保护'][i]+(o[k]?' · 开':' · 关'),o[k]?'primary':'')).join(''):''
@@ -56,13 +68,13 @@ function selectEdition(){
  const create=app.querySelector('[data-do=create]')
  create.disabled=!x.active
  create.textContent=x.active?'创建房间':'标准版暂未开放'
- $('guide').hidden=x.id!==defaultEdition
+ showGuide(x.id)
 }
 function players(){
  let auth=JSON.parse(localStorage.getItem('harbor-seat')||'null'),r,picks=[],shown=false
  if(!room||room!==auth?.code)auth=null
  const net=transport({read:()=>({seat:auth,state:r,selection:picks}),retryable:['act','cast'],notify:toast,
-  snapshot:s=>({...s,identity:null,mail:[],recap:null,v:-1}),
+  snapshot:s=>({...s,identity:null,grimoire:null,inbox:[],mail:[],recap:null,v:-1}),
   restore(s,a){r=s;picks=a||[];render()},
   expired(){auth=r=null;shown=false;picks=[];localStorage.removeItem('harbor-seat');history.replaceState(null,'',location.pathname);render()},
   apply(data){
@@ -101,19 +113,19 @@ function players(){
    if($('edition')){$('edition').onchange=selectEdition;selectEdition()}
    return
   }
-  $('guide').hidden=edition(r.edition).id!==defaultEdition
+  showGuide(edition(r.edition).id)
   const {players:ps,phase,me,identity:id,waiting}=r,task=phase==='night'&&!shown?null:r.task,host=me===r.host,lobby=phase==='lobby',done=phase==='done'
   const invite='<div class="row"><span class="tag">房间 '+r.code+'</span>'+btn('share','邀请好友')+'</div>'
   const min=r.fixed?8:5,max=r.fixed?8:15
   let out=lobby?invite+configuration(r,host)+readyBar(r)+'<h2>候船厅　'+ps.length+' / '+max+'</h2><small>按入座顺序围坐 · '+min+' 人起可开局，随机发放身份</small>':
    '<div class="row"><span class="tag">第 '+r.night+' 轮　'+phases[phase]+'</span><b>存活 '+ps.filter(p=>!p.dead).length+' 人</b></div>'
   if(lobby){
-   out+='<section>主持方式 · '+({auto:'自动',human:'真人',ai:'AI 会话'})[r.hosting]+(host?'<div class="bar">'+['auto','human','ai'].map((k,i)=>btn('host-'+k,['自动','真人','AI 会话'][i],k===r.hosting?'primary':'')).join('')+'</div>':'')+'</section>'
+   out+='<section>主持方式 · '+({auto:'自动',human:'真人',ai:'AI 会话'})[r.hosting]+(host?'<div class="bar">'+['auto','human','ai'].map((k,i)=>standard(r)&&!i?'':btn('host-'+k,['自动','真人','AI 会话'][i],k===r.hosting?'primary':'')).join('')+'</div>':'')+'</section>'
   }
-  if(phase==='setup')out+='<section>已锁定座位，等待说书人确认配置。'+(host?btn('autoDeal','使用当前配置直接发牌','full'):'')+'</section>'
+  if(phase==='setup')out+='<section>已锁定座位，等待说书人确认配置。'+(host&&!standard(r)?btn('autoDeal','使用当前配置直接发牌','full'):'')+'</section>'
   if(!lobby&&!done&&phase!=='setup'){
    out+='<div class="row"><small>'+seat(me)+' · '+esc(ps[me].name)+(ps[me].dead?' · 已出局':'')+'</small>'+btn('secret',shown?'收起情报':phase==='night'?'查看身份与行动':'查看身份与情报')+'</div>'
-   if(shown&&id)out+='<section><h2>'+roleTitle(id.name)+' · '+id.side+'方</h2>'+describe(id.tip)+(aliases[id.name]?.[1]?'<p class="difference">'+aliases[id.name][1]+'</p>':'')+(id.bluffs?.length?'<p>可伪装 · '+id.bluffs.map(display).join('、')+'</p>':'')+(id.ally?'<p>同伴 '+id.ally+'</p>':'')+lines(r.mail.map(describe))+'</section>'
+   if(shown&&id)out+='<section><h2>'+roleTitle(id.name)+' · '+id.side+'方</h2>'+describe(id.tip)+(aliases[id.name]?.[1]?'<p class="difference">'+aliases[id.name][1]+'</p>':'')+(id.bluffs?.length?'<p>可伪装 · '+id.bluffs.map(display).join('、')+'</p>':'')+(id.ally?'<p>同伴 '+id.ally+'</p>':'')+(r.grimoire?'<h3>本夜魔典 · 确认后收起</h3>'+lines([...r.grimoire].reverse()):'')+lines(r.mail.map(describe))+'</section>'
   }
   if(!lobby&&!done){
    if(r.held)out+='<p class="warning">'+(r.paused?'房主已暂停':'待办处理中 · 暂停推进')+'</p>'
@@ -125,10 +137,10 @@ function players(){
    }
   }
   if(done)out+='<h2>'+esc(describe(r.winner))+'</h2>'
-  if(phase==='night'&&!shown)out+='<p class="muted">'+(r.task?'请私下展开身份，完成守夜。':'本夜无需操作，请等待天亮。')+'</p>'
+  if(phase==='night'&&!shown)out+='<p class="muted">'+(r.task?'请私下展开身份，完成守夜。':standard(r)?'等待夜间唤醒，请留意本页。':'本夜无需操作，请等待天亮。')+'</p>'
   if(task)out+='<p>'+(shown&&id?display(id.name)+' · ':'')+task.label+(phase==='vote'?' · 至少 '+r.threshold+' 票':'')+'</p>'
   out+='<div class="grid">'+Array.from({length:lobby?Math.min(max,Math.max(min,ps.length+1)):ps.length},(_,i)=>{
-   const p=ps[i],can=lobby?!!p&&i!==me&&!r.swap:phase==='nominate'?!ps[me].dead&&!r.ballots.some(x=>x.by===me||x.target===i):task?.count&&!p?.dead&&i!==me
+   const p=ps[i],can=lobby?!!p&&i!==me&&!r.swap:phase==='nominate'?!ps[me].dead&&!r.ballots.some(x=>x.by===me||x.target===i):task?.count&&(task.any||!p?.dead)&&(task.self||i!==me)
    const inner='<span class="num">' +String(i+1).padStart(2,'0')+'</span><span>'+esc(p?.name||'空位')+'<small>'+(display(p?.role)||((i===me?'我 · ':'')+(p?.dead?(p.spent?'遗票已用':'遗票 ×1'):i===r.host?'房主':p?'在座':'等待登船')))+'</small></span>'
    const cls='seat '+(p?.dead?'dead ':'')+(i===me?'mine ':'')+(task&&picks.includes(i)?'chosen':'')
    return can?btn('seat'+i,inner,cls):'<div class="'+cls+'">'+inner+'</div>'
@@ -152,7 +164,7 @@ function players(){
    out+='</div>'
   }
   if(phase==='day')out+='<section>'+esc(r.log.at(-1))+'<p>请自由讨论，房主在讨论结束后开启投票。</p>'+(host?btn('vote','开放提名','primary full'):'')+'</section>'
-  if(phase==='review')out+='<section>信标校准中，请等待天亮。</section>'
+  if(phase==='review')out+='<section>等待说书人裁决</section>'
   if(r.waitingCount||waiting.length)out+='<p class="muted">待确认 · '+(phase==='night'?r.waitingCount+' 人':names(waiting))+'</p>'
   if(done)out+='<section><h2>信号复盘</h2>'+(r.recap||[]).map(a=>'<p><b>第'+a.night+'夜</b>　'+esc(a.reason)+'</p>'+a.results.map(x=>seat(x.i)+' '+display(ps[x.i].role)+' '+esc(describe(x.label))+' · '+esc(describe(x.given))+(x.reason?'（'+x.reason+'，基准 '+esc(describe(x.truth))+'）':'')).join('<br>')).join('')+'</section>'
   if(!lobby)out+='<details id="log" '+(done?'open':'')+'><summary>行动记录 · '+r.log.length+'</summary>'+lines(r.log?.map(describe))+'</details>'
@@ -240,7 +252,7 @@ function players(){
 function publicPanel(r,player=false){
  if(!['day','nominate'].includes(r.phase))return ''
  const members=r.players.map((p,i)=>p.dead?'':'<option value="'+i+'">'+seat(i)+' '+esc(p.name)+'</option>').join('')
- return '<section><h2>登记公共行动</h2><small>只记录公开声明，不判定发言真假。每人每种每天一次。</small><label>发起人<select id="actor">'+(player&&r.me!==r.host?'<option value="'+r.me+'">'+seat(r.me)+'</option>':members)+'</select></label><label>声明<select id="kind"><option value="question">公开质疑</option><option value="escort">声明点亮引航灯</option></select></label><label>对象<select id="target">'+members+'</select></label>'+btn(player?'declare':'announce',player?'提交主持复核':'预览并确认发布','full primary')+'</section>'
+ return '<section><h2>登记公共行动</h2><small>只记录公开声明，不判定发言真假。每人每种每天一次。</small><label>发起人<select id="actor">'+(player&&r.me!==r.host?'<option value="'+r.me+'">'+seat(r.me)+'</option>':members)+'</select></label><label>声明<select id="kind">'+(standard(r)?'<option value="slay">声明猎手</option>':'<option value="question">公开质疑</option><option value="escort">声明点亮引航灯</option>')+'</select></label><label>对象<select id="target">'+members+'</select></label>'+btn(player?'declare':'announce',player?'提交主持复核':'预览并确认发布','full primary')+'</section>'
 }
 function deskTools(r){
  const d=r.draft
@@ -248,8 +260,8 @@ function deskTools(r){
   const select=(id,val,list)=>'<select id="'+id+'">'+list.map(([k,label])=>'<option value="'+k+'" '+(k===val?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select>'
   const roles=d.roles.map((x,i)=>[i,display(x)])
   return '<section><h2>配席草稿 · 尚未发牌</h2>互换身份请同步修改两席。先保存再锁定或确认，重抽仅重排未锁定座位并重选假信标。'+
-   d.deck.map((k,i)=>'<div class="row">'+seat(i)+esc(r.players[i].name)+select('d'+i,k,d.deck.map(j=>roles[j]))+btn('draft-lock-'+i,d.locks.includes(i)?'解锁':'锁定')+'</div>').join('')+
-   (d.mask==null?'':'梦中身份'+select('mask',d.mask,roles))+d.bluffs.map((k,i)=>'伪装 '+(i+1)+select('b'+i,k,roles)).join('')+
+   d.deck.map((k,i)=>'<div class="row">'+seat(i)+esc(r.players[i].name)+select('d'+i,k,standard(r)?roles:d.deck.map(j=>roles[j]))+btn('draft-lock-'+i,d.locks.includes(i)?'解锁':'锁定')+'</div>').join('')+
+   (standard(r)?'酒鬼梦中身份'+select('mask',d.mask??-1,[[-1,'无酒鬼'],...roles.slice(0,13)]):d.mask==null?'':'梦中身份'+select('mask',d.mask,roles))+d.bluffs.map((k,i)=>'伪装 '+(i+1)+select('b'+i,k,roles)).join('')+
    '假信标'+select('decoy',d.decoy,r.players.map((p,i)=>[i,seat(i)+p.name]))+lines(d.warnings)+
    '<div class="bar">'+btn('draft-edit','保存')+btn('draft-roll','重抽')+btn('draft-undo','撤销','',!d.undo)+'</div>'+btn('draft-confirm','确认已保存配置并发牌','full primary')+'</section>'
  }
@@ -296,9 +308,9 @@ function desk(){
    state=r;signature=sig;job=r.job;deskStep=r.step
    $('view').innerHTML='<div class="tag">'+esc(edition(r.edition).title)+'</div><h2>'+r.code+' · '+phases[r.phase]+'　'+(r.night?'第'+r.night+'轮':'')+'</h2>'+
     '<p>存活 '+r.players.filter(p=>!p.dead).length+' 人　'+(r.mask?' · 梦中身份 '+display(r.mask):'')+(r.bluffs?.length?' · 伪装 '+r.bluffs.map(display).join('、'):'')+(r.decoy!=null?'假信标 '+seat(r.decoy):'')+'</p>'+
-    deskTools(r)+(!r.hosting||r.hosting==='auto'?publicPanel(r):'')+(job?'<section class="current"><div class="row"><b>本夜裁决</b><em id="timer"></em></div>'+
+    (standard(r)&&r.turn!=null&&r.phase==='night'?'<section>等待 '+seat(r.turn)+' 行动</section>':'')+deskTools(r)+(!r.hosting||r.hosting==='auto'?publicPanel(r):'')+(job?'<section class="current"><div class="row"><b>本夜裁决</b><em id="timer"></em></div>'+
     job.choices.map((q,i)=>'<p>'+seat(q.i)+' '+display(r.players[q.i].role)+' · '+q.reason+' · '+esc(describe(q.label))+'　基准 '+esc(describe(q.truth))+'</p><select id="q'+i+'">'+q.options.map(x=>'<option value="'+esc(x)+'" '+(x===q.auto?'selected':'')+'>'+esc(describe(x))+'</option>').join('')+'</select><small>托管建议 '+esc(describe(q.auto))+' · '+q.basis+'</small>').join('')+
-    lines(job.fixed.map(x=>seat(x.i)+' '+display(r.players[x.i].role)+' '+describe(x.label)+' · '+describe(x.given)+'（锁定）'))+'<input id="why" placeholder="裁决理由（仅主持可见）" maxlength="160">'+btn('judge','提交本夜裁决','full primary')+'</section>':'')+
+    lines(job.fixed.map(x=>seat(x.i)+' '+display(r.players[x.i].role)+' '+describe(x.label)+' · '+describe(x.given)+'（锁定）'))+'<input id="why" placeholder="裁决理由（仅主持可见）" maxlength="160">'+btn('judge','提交本次裁决','full primary')+'</section>':'')+
     '<div class="grid">'+r.players.map((p,i)=>'<div class="card"><b>'+seat(i)+' '+esc(p.name)+'</b><p>'+roleTitle(p.role||'等待开局')+(p.state.drunk?' · 醉酒':'')+(p.state.poisoned?' · 中毒':'')+(p.used?' · 已用':'')+' · '+(p.dead?'出局':'在场')+'</p><small>'+(p.action?'选择 '+(names(p.action)||'确认'):'')+'</small></div>').join('')+'</div><h2>航行日志</h2>'+lines(r.log?.map(describe))+
     '<h2>值班交接</h2>'+(r.audit||[]).slice().reverse().map(a=>'<section><b>第'+a.night+'夜 · '+esc(a.reason)+'</b><p>干扰 / 保护 / 夜袭　'+[a.poison,a.guard,a.attack].map(x=>x===null?'无':seat(x)).join(' / ')+'</p>'+
     lines(a.results.map(x=>seat(x.i)+' '+display(r.players[x.i].role)+' '+describe(x.label)+' · '+describe(x.given)+' '+(x.reason?x.reason+'，基准 '+describe(x.truth):'')))+'</section>').join('')
@@ -317,7 +329,7 @@ function desk(){
    if(dirty&&op!=='edit')return toast('有未保存的改动，请先保存或还原选择')
    if(op==='confirm'&&!confirm('已核对保存的身份、假信标与伪装，立即发牌？'))return
    const val=id=>Number($(id).value)
-   const data=op==='edit'?{deck:d.deck.map((_,i)=>val('d'+i)),mask:d.mask==null?null:val('mask'),bluffs:d.bluffs.map((_,i)=>val('b'+i)),decoy:val('decoy')}:{i:Number(k)}
+   const data=op==='edit'?{deck:d.deck.map((_,i)=>val('d'+i)),mask:!$('mask')||val('mask')===-1?null:val('mask'),bluffs:d.bluffs.map((_,i)=>val('b'+i)),decoy:val('decoy')}:{i:Number(k)}
    return call('setup',{step:deskStep,op,...data})
   }
   if(cmd?.startsWith('msg-')&&active){
@@ -332,7 +344,7 @@ function desk(){
    if(confirm('全员可见 · '+seat(actor)+(kind==='escort'?'声明为'+seat(target)+'点亮引航灯':'公开质疑'+seat(target))))call(cmd,{actor,target,kind,step:deskStep})
   }
   if(cmd==='drop'&&active)call(cmd)
-  if(cmd==='judge'&&job&&confirm('核对本夜结果并发给对应座位？'))call(cmd,{id:job.id,values:job.choices.map((_,i)=>$('q'+i).value),reason:$('why').value})
+  if(cmd==='judge'&&job&&confirm('核对并执行本次裁决？'))call(cmd,{id:job.id,values:job.choices.map((_,i)=>$('q'+i).value),reason:$('why').value})
  }
  setInterval(()=>{if(active)call('read')},2500)
  setInterval(()=>{if($('timer'))$('timer').textContent=!deadline?'等待确认':Math.max(0,Math.ceil((deadline-Date.now())/1000))+' 秒'},250)
