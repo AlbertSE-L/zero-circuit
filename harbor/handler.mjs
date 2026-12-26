@@ -87,12 +87,12 @@ export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
     }
     if(b.cmd==='respond'){respond(r,b);save(r)}else if(b.cmd==='setup'){configure(r,b);save(r)}else if(b.cmd==='announce'){check(!blocked(r)&&!['human','ai'].includes(r.hosting),'请由玩家发起');announce(r,b);save(r)}else if(b.cmd==='judge'){
      check(r.job&&r.job.id===b.id,'过期裁决，已拒绝')
-     engine(r).settle(r,b.values,b.reason);save(r)
+     engine(r).settle(r,b.values,b.reason,r.edition==='trouble-brewing'?b.book:undefined);save(r)
     }else check(b.cmd==='read')
    }
    leases.set(b.code,{id:b.session,until:Date.now()+15000})
    const {phase,night,log,audit,job,deadline,decoy,code,requested}=r
-   return {turn:r.turn,edition:edition(r.edition).id,threads:r.threads||[],paused:r.paused,hosting:r.hosting,draft:r.draft?{...r.draft,roles,undo:!!r.undoDraft}:null,step:r.step,events:r.events||[],mask:roles[r.mask],bluffs:r.bluffs?.map(k=>roles[k]),phase,night,log,audit,job,deadline,decoy,code,requested,now:Date.now(),
+   return {spyHistory:r.spyHistory?.map(({night,i,lines})=>({night,i,lines})),turn:r.turn,edition:edition(r.edition).id,threads:r.threads||[],paused:r.paused,hosting:r.hosting,draft:r.draft?{...r.draft,roles,undo:!!r.undoDraft}:null,step:r.step,events:r.events||[],mask:roles[r.mask],bluffs:r.bluffs?.map(k=>roles[k]),phase,night,log,audit,job,deadline,decoy,code,requested,now:Date.now(),
     players:r.players.map(p=>({state:status(p,night),used:!!p.used,name:p.name,role:roles[p.role],dead:p.dead,action:p.action,mail:p.mail}))}
   }
   return {tick,desk,invite}

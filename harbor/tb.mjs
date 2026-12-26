@@ -1,3 +1,4 @@
+import {book,render,previous,choose,record} from './grimoire.mjs'
 import {clear,legalInfo,registered} from './registration.mjs'
 import {randomUUID} from 'node:crypto'
 import {roles,tips,group} from './tb-data.mjs'
@@ -106,12 +107,16 @@ function advance(r){
   const i=r.queue.shift(),p=r.players[i],k=mask(p)
   if(p.dead&&k!==8||k===6&&r.executed==null)continue
   if([17,7,21,5,8,13,18].includes(k)){
-   if(k===18&&!active(r,i)){
-    const fake=draft(r.players.length)
-    const j=fake.deck.indexOf(18)
-    if(j>=0)[fake.deck[i],fake.deck[j]]=[18,fake.deck[i]]
-    else fake.deck[i]=18
-    r.spyBook=fake.deck.map((role,x)=>seat(x)+' '+roles[role]+(r.players[x].dead?' 已死亡':'')).concat('伪装 '+fake.bluffs.map(x=>roles[x]).join('、'))
+   if(k===18){
+    if(!active(r,i)){
+     const preview=render(previous(r,i)),real=render(book(r))
+     const options=['真实魔典','编辑快照']
+     if(preview.join('|')!==real.join('|'))options.push('沿用快照')
+     review(r,i,'中毒间谍 · 魔典','真实魔典',options,'book',{preview,real})
+     r.job.choices[0].auto=options.at(-1)==='沿用快照'?'沿用快照':'真实魔典'
+     return
+    }
+    record(r,i,book(r))
    }
    r.turn=i;phase(r,'night');return
   }
@@ -183,13 +188,15 @@ export function announce(r,{actor,target,kind,step}){
  if(valid&&q.role!==21&&registered(q,r.night).includes(21))return review(r,actor,'陌客是否被视为恶魔','否',['否','是'],'shot',{target,phase:r.phase})
  shot(r,actor,target,valid&&q.role===21)
 }
-export function settle(r,values,reason){
+export function settle(r,values,reason,edit){
  const job=r.job
  check(job&&r.phase==='review'&&r.online&&!blocked(r))
  const q=job.choices[0],i=q.i,v=values?.[0]
  check(Array.isArray(values)&&values.length===1&&q.options.includes(v)&&typeof reason==='string'&&reason.trim()&&reason.length<=160)
+ const shown=job.kind==='book'?choose(r,i,v,edit):null
  r.audit.push({night:r.night,reason,manual:true,results:[{...q,options:undefined,given:v}],poison:null,guard:r.guard??null,attack:null})
  r.job=null
+ if(shown){record(r,i,shown);phase(r,'night');r.turn=i;return}
  const x=parseInt(v,10)-1
  if(job.kind==='virgin'){
   phase(r,'vote')
@@ -210,7 +217,7 @@ function reset(r){
   for(const k of ['role','mask','poisonedOn','used','action','lateAlly'])delete p[k]
   Object.assign(p,{dead:false,spent:false,mail:[],prepared:false})
  }
- for(const k of ['spyBook','draft','undoDraft','bluffs','decoy','mask','queue','master','guard','turn','job','deadline','winner','ballot','executed','deaths','setupAt'])delete r[k]
+ for(const k of ['spyHistory','spyBook','draft','undoDraft','bluffs','decoy','mask','queue','master','guard','turn','job','deadline','winner','ballot','executed','deaths','setupAt'])delete r[k]
  Object.assign(r,{log:[],ballots:[],audit:[],threads:[],events:[],night:0,paused:false,delay:0,swap:null})
  phase(r,'lobby')
 }
@@ -272,7 +279,7 @@ export function view(r,i){
  const identity=k==null?null:{name:roles[k],tip:tips[k],side:evil?'邪恶':'善良',
   ally:p.lateAlly,
   bluffs:p.role===21?r.bluffs.map(x=>roles[x]):undefined}
- const grimoire=taskNow&&k===18&&!active(r,i)?r.spyBook:taskNow&&k===18&&active(r,i)?r.players.map((q,j)=>seat(j)+' '+roles[q.role]+(q.dead?' 已死亡':'')+(q.role===14?' 梦中'+roles[q.mask]:'')+(q.poisonedOn===r.night?' 中毒':'')+(r.decoy===j?' 干扰项':'')+(q.used?' 已用':'')).concat('伪装 '+r.bluffs.map(x=>roles[x]).join('、')):undefined
+ const grimoire=taskNow&&k===18?(r.spyBook??(active(r,i)?render(book(r)):undefined)):undefined
  return {...readiness(r),...visible(r,i),host,me:i,players,identity,task:taskNow,grimoire,mail:p.mail,
   code:r.code,step:r.step,v:r.v,phase:r.phase,night:r.night,hosting:r.hosting,swap:r.swap,
   ballot:r.ballot,ballots:r.ballots||[],threshold:Math.ceil(players.filter(p=>!p.dead).length/2),

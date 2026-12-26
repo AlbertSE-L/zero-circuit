@@ -275,6 +275,12 @@ function desk(){
  const session=Array.from(crypto.getRandomValues(new Uint32Array(6))).join('-')
  const ticket=new URLSearchParams(location.hash.slice(1)).get('invite')
  if(ticket)history.replaceState(null,'',location.pathname+location.search)
+ function bookTools(r){
+  if(r.job?.kind!=='book')return ''
+  const seats=r.players.map((_,i)=>i===r.job.choices[0].i?'':'<option value="'+i+'">'+seat(i)+'</option>').join('')
+  return '<details><summary>真实魔典</summary>'+lines([...r.job.data.real].reverse())+'</details><h3>快照底稿 · 已同步公开死亡</h3>'+lines([...r.job.data.preview].reverse())+
+   '<p>仅选择「编辑快照」时生效</p><select id="bookA">'+seats+'</select><select id="bookFlag"><option value="swap">与下方席位交换身份</option><option value="poisoned">切换中毒标记</option><option value="used">切换已用标记</option></select><select id="bookC">'+seats+'</select>'
+ }
  let state,active=false,auth={},busy=false,deadline=0,signature='',job,deskStep
  app.innerHTML='<section><div class="tag">灯塔值班室　/　私密席位</div><h2>说书人控制台</h2><input id="code" placeholder="房间号" maxlength="6" value="'+esc(room)+'"><input id="key" type="password" placeholder="本机控制密钥" autocomplete="off"><div class="bar">'+btn('attach','连接并恢复','primary')+btn('drop','断开主持')+'</div></section><div id="view"></div>'
  if(ticket||sessionStorage.getItem('desk:'+room)){
@@ -310,8 +316,9 @@ function desk(){
     '<p>存活 '+r.players.filter(p=>!p.dead).length+' 人　'+(r.mask?' · 梦中身份 '+display(r.mask):'')+(r.bluffs?.length?' · 伪装 '+r.bluffs.map(display).join('、'):'')+(r.decoy!=null?'假信标 '+seat(r.decoy):'')+'</p>'+
     (standard(r)&&r.turn!=null&&r.phase==='night'?'<section>等待 '+seat(r.turn)+' 行动</section>':'')+deskTools(r)+(!r.hosting||r.hosting==='auto'?publicPanel(r):'')+(job?'<section class="current"><div class="row"><b>本夜裁决</b><em id="timer"></em></div>'+
     job.choices.map((q,i)=>'<p>'+seat(q.i)+' '+display(r.players[q.i].role)+' · '+q.reason+' · '+esc(describe(q.label))+'　基准 '+esc(describe(q.truth))+'</p><select id="q'+i+'">'+q.options.map(x=>'<option value="'+esc(x)+'" '+(x===q.auto?'selected':'')+'>'+esc(describe(x))+'</option>').join('')+'</select><small>托管建议 '+esc(describe(q.auto))+' · '+q.basis+'</small>').join('')+
-    lines(job.fixed.map(x=>seat(x.i)+' '+display(r.players[x.i].role)+' '+describe(x.label)+' · '+describe(x.given)+'（锁定）'))+'<input id="why" placeholder="裁决理由（仅主持可见）" maxlength="160">'+btn('judge','提交本次裁决','full primary')+'</section>':'')+
+    bookTools(r)+lines(job.fixed.map(x=>seat(x.i)+' '+display(r.players[x.i].role)+' '+describe(x.label)+' · '+describe(x.given)+'（锁定）'))+'<input id="why" placeholder="裁决理由（仅主持可见）" maxlength="160">'+btn('judge','提交本次裁决','full primary')+'</section>':'')+
     '<div class="grid">'+r.players.map((p,i)=>'<div class="card"><b>'+seat(i)+' '+esc(p.name)+'</b><p>'+roleTitle(p.role||'等待开局')+(p.state.drunk?' · 醉酒':'')+(p.state.poisoned?' · 中毒':'')+(p.used?' · 已用':'')+' · '+(p.dead?'出局':'在场')+'</p><small>'+(p.action?'选择 '+(names(p.action)||'确认'):'')+'</small></div>').join('')+'</div><h2>航行日志</h2>'+lines(r.log?.map(describe))+
+    (r.spyHistory||[]).slice().reverse().map(h=>'<details><summary>第'+h.night+'夜 · '+seat(h.i)+' 已展示魔典</summary>'+lines([...h.lines].reverse())+'</details>').join('')+
     '<h2>值班交接</h2>'+(r.audit||[]).slice().reverse().map(a=>'<section><b>第'+a.night+'夜 · '+esc(a.reason)+'</b><p>干扰 / 保护 / 夜袭　'+[a.poison,a.guard,a.attack].map(x=>x===null?'无':seat(x)).join(' / ')+'</p>'+
     lines(a.results.map(x=>seat(x.i)+' '+display(r.players[x.i].role)+' '+describe(x.label)+' · '+describe(x.given)+' '+(x.reason?x.reason+'，基准 '+describe(x.truth):'')))+'</section>').join('')
   }catch{$('sync').textContent='网络异常';toast('连接失败，核对主持状态')}
@@ -344,7 +351,7 @@ function desk(){
    if(confirm('全员可见 · '+seat(actor)+(kind==='escort'?'声明为'+seat(target)+'点亮引航灯':'公开质疑'+seat(target))))call(cmd,{actor,target,kind,step:deskStep})
   }
   if(cmd==='drop'&&active)call(cmd)
-  if(cmd==='judge'&&job&&confirm('核对并执行本次裁决？'))call(cmd,{id:job.id,values:job.choices.map((_,i)=>$('q'+i).value),reason:$('why').value})
+  if(cmd==='judge'&&job&&confirm('核对并执行本次裁决？'))call(cmd,{id:job.id,book:job.kind==='book'?{a:Number($('bookA').value),c:Number($('bookC').value),flag:$('bookFlag').value}:undefined,values:job.choices.map((_,i)=>$('q'+i).value),reason:$('why').value})
  }
  setInterval(()=>{if(active)call('read')},2500)
  setInterval(()=>{if($('timer'))$('timer').textContent=!deadline?'等待确认':Math.max(0,Math.ceil((deadline-Date.now())/1000))+' 秒'},250)
