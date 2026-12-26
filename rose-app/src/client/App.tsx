@@ -542,11 +542,6 @@ export function App() {
     setSetup((prev) => ({ ...prev, seat }));
   };
 
-  /**
-   * 房主重开：经服务器校验凭据后删除整个房间，回到房间页重新配置。
-   * 房间号保留，重新进入时按新配置自动建房；其他玩家刷新后重新加入
-   * （本地旧凭据在房间不存在时会自动走「建房 → 重新加入」流程）。
-   */
   async function restartRoom() {
     if (setup.room === null || setup.seat === null || setup.credentials === null) return;
     try {
@@ -557,11 +552,10 @@ export function App() {
         credentials: setup.credentials,
       });
     } catch (error) {
-      console.warn('[blades-and-rose] 重置房间失败：', error);
+      setRoomError((error as Error).message);
+      return;
     }
-    setSetup((prev) => ({ ...prev, inGame: false }));
-    // 旧的「已开局」状态不要带进下一次进入房间
-    setRoomInfo(null);
+    setRoomInfo(await fetchRoomInfo(setup.room));
   }
 
   /**
@@ -892,7 +886,7 @@ export function App() {
       )}
       {/* 开局前牌桌隐藏但保持连接：座位凭据校验、刷新重连、自动建房都照常工作 */}
       <div className={setup.room !== null && !started ? 'board-hidden' : undefined}>
-        <BoardGameClient
+        <BoardGameClient key={roomInfo?.generation??0}
           playerID={setup.seat ?? undefined}
           matchID={setup.room ?? `n${setup.count}`}
           credentials={setup.credentials ?? undefined}
@@ -916,7 +910,7 @@ export function App() {
             aria-modal="true"
             onClick={(event) => event.stopPropagation()}
           >
-            <p>重开将清空当前对局并退回房间，重新分配座位与配比；其他玩家需刷新页面重新加入。</p>
+            <p>作废本局，保留房号、座位和配比。所有人需重新准备。</p>
             <div className="actions">
               <button
                 className="btn primary"

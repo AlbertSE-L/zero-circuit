@@ -99,6 +99,7 @@ async function postJson(url: string, body: unknown): Promise<Response> {
 }
 
 export interface RoomInfo {
+  generation?: number;
   ready?: string[];
   /** 房间是否已在服务器上创建 */
   exists: boolean;

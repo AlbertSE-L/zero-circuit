@@ -24,6 +24,12 @@ try{
  await q.locator('.seat-card.mine').waitFor()
  if([p,q].map(a=>new URLSearchParams(a.url().split('#')[1]).get('seat')).join()!=='1,0')throw Error('wrong seat')
  await both('我已准备','waitFor')
+ await both('我已准备','click')
+ await both('取消准备','waitFor')
+ await p.getByText('重开',{exact:true}).click()
+ await p.getByText('确认重开',{exact:true}).click()
+ await both('我已准备','waitFor')
+ if([p,q].map(a=>new URLSearchParams(a.url().split('#')[1]).get('seat')).join()!=='1,0')throw Error('reset changed seats')
  console.log('host',new URLSearchParams(p.url().split('#')[1]).get('seat'),'guest',new URLSearchParams(q.url().split('#')[1]).get('seat'))
 }catch(e){console.log(e.message.slice(0,200),...(await Promise.all([p,q].map(async a=>(await a.innerText('body')).slice(0,260)))));process.exitCode=1}
 finally{await b.close()}

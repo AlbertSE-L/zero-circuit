@@ -350,13 +350,7 @@ function rateAllow(ctx: RateContext, scope: string, limit: number, windowMs = 60
   return false;
 }
 
-/**
- * 房主重开房间。
- *
- * boardgame.io 内置的 leave 在房间有凭据后只退出自己、不清空房间，
- * 因此这里提供一个受凭据保护的重置端点：校验座位凭据 → 只允许当前房主 → 删除整个房间。
- * 其他玩家的旧连接在下次动作时会收到 game not found，刷新后重新加入即可。
- */
+/** 保留房主和座位，仅替换本局状态。 */
 function registerResetRoom(): void {
   server.router.post('/reset-room', koaBody(), async (ctx) => {
     if (!rateAllow(ctx, 'room-ops', 60)) return;
@@ -385,18 +379,19 @@ function registerResetRoom(): void {
       ctx.throw(403, 'Only the host can reset the room');
     }
 
+    const {metadata,state}=await server.db.fetch(matchID,{metadata:true,state:true});
+    const game=games.find(g=>g.name===metadata?.gameName);
+    if(!game||!metadata||!state)return ctx.throw(409,'无法读取原房间');
+    const extra=roomExtra(matchID);
+    const record=createMatchRecord({game,numPlayers:Object.keys(players).length,setupData:metadata.setupData,unlisted:true});
+    if('setupDataError' in record)return ctx.throw(409,'配置无效');
+    record.metadata.players=metadata.players;
+    record.initialState._stateID=state._stateID+1;
+    extra.started=false; extra.ready={}; extra.presence.clear();
+    extra.generation=(extra.generation??0)+1;
     await server.db.wipe(matchID);
-    // 重开后回到「等待开局」状态：房间号保留，重新进入时按新配置建房再开局；房主待重新入座后推得
-    const extra = roomExtras.get(matchID);
-    if (extra) {
-      extra.ready = {}; extra.started = false;
-      extra.hostSeat = null;
-      extra.hostToken = null;
-      extra.hostAbsentSince = null;
-      extra.presence.clear(); // 座位全部作废，连同断线 / 托管记录与 UID 绑定一起清掉
-      extra.uids.clear();
-    }
-    ctx.body = { ok: true };
+    await server.db.createMatch(matchID,record);
+    ctx.body={ok:true};
   });
 }
 
@@ -433,6 +428,7 @@ const roomExtras = new Map<
     /** 房间技能组（水晶槽 1-12 → 技能 id）：由房主持有、可修改；建局时作为 setupData 固化进对局 */
     loadout: SkillLoadout;
     /** 当前房主的座位号；null = 尚未推得（新房间 / 刚重开） */
+    generation?: number;
     ready?: Record<string,string>;
     hostSeat: string | null;
     /** hostSeat 上那位房主的座位凭据：座位被清空或换了人（凭据不同）即视为房主已离开 */
@@ -715,6 +711,7 @@ function registerRoomApi(): void {
       exists: players !== undefined,
       numPlayers: players ? Object.keys(players).length : undefined,
       name: extra?.name ?? `房间 ${matchID}`,
+      generation: extra?.generation??0,
       ready: players ? Object.keys(players).filter(k=>players[k]?.credentials && extra?.ready?.[k]===players[k].credentials) : [],
       started: extra?.started === true,
       /** 房内技能组（展示用）：id 为预设标识（base / 2025），未命中预设时为 null；sig 供客户端检测变化 */
