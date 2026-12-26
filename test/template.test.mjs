@@ -22,5 +22,8 @@ test('generated game runs as an independent project subdirectory',t=>{
  const id='fixture-'+process.pid+'-'+Date.now()
  const dir=scaffold(root,id)
  t.after(()=>rmSync(dir,{recursive:true,force:true}))
- execFileSync(process.execPath,['--test',join(dir,'contract.test.mjs')],{windowsHide:true})
+ const env={...process.env}
+ delete env.NODE_TEST_CONTEXT
+ const report=execFileSync(process.execPath,['--test','--test-reporter=tap',join(dir,'contract.test.mjs')],{windowsHide:true,env,encoding:'utf8'})
+ assert(report.includes('ok 1 - '+id+' seats')&&report.includes('# pass 1'),report)
 })
