@@ -1,3 +1,4 @@
+import {exchange} from '../shared/swap.mjs'
 import {policy,watchRooms,makeLimiter} from '../limits.mjs';
 
 import {randomBytes,randomInt,randomUUID} from 'node:crypto';
@@ -53,8 +54,9 @@ return async function handleGang(req,res,path){
    if(b.cmd==='ready'?b.chipEpoch!==r.chipEpoch:b.expectedChip!==r.chips[i]||b.value&&b.expectedTargetVersion!==(r.chipVersions?.[b.value]||0))return json({error:'筹码已变化，请查看桌面后重新操作'},409);
    r.receipts??=[];r.receipts.push({token:b.token,id:b.requestId,signature});r.receipts=r.receipts.slice(-250);
  }else if(b.v!==r.v||b.dealId!==undefined&&b.dealId!==r.dealId)return json({error:'桌面刚有变化，请查看后重试'},409);
- if(['start','next','mod','random','undo','again','abort'].includes(b.cmd)&&i!==0)throw Error('需要房主操作');
- if(b.cmd==='undo'){if(r.phase!=='lobby'||!r.undo?.length)throw Error('没有可撤销修正');r.mods=r.undo.pop()}
+ if(['start','next','mod','random','undo','again','abort'].includes(b.cmd)&&i!==(r.host??0))throw Error('需要房主操作');
+ if(exchange(r,i,b.cmd,Number(b.value))){i=r.players.findIndex(p=>p.token===b.token)}
+ else if(b.cmd==='undo'){if(r.phase!=='lobby'||!r.undo?.length)throw Error('没有可撤销修正');r.mods=r.undo.pop()}
  else if(['mod','random'].includes(b.cmd)){
  if(b.cmd==='random'){const pool=Object.keys(mods).filter(k=>mods[k][0]===b.value&&!r.mods.includes(k));if(!pool.length)throw Error('该组已选满');b.value=pool[randomInt(pool.length)]}
  if(r.phase!=='lobby'||!Object.hasOwn(mods,b.value))throw Error('配置无效');r.undo??=[];r.undo.push([...r.mods]);if(r.undo.length>100)r.undo.shift();r.mods=r.mods.includes(b.value)?r.mods.filter(k=>k!==b.value):[...r.mods,b.value]}

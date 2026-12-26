@@ -568,6 +568,23 @@ export function App() {
    * 入座 / 换座：先加入目标座位（旧座位暂时保留——房主转移需要旧座位的凭据仍然有效），
    * 房主换座则先把房主身份带到新座位，最后释放旧座位；任何一步失败都留在原座位。
    */
+  async function standUp() {
+    const {room,seat,credentials}=setup;
+    if (!room || seat===null || !credentials || started || isHost || seatBusy!==null) return;
+    if (!window.confirm('将暂时进入观战席，其他人可坐入原位。继续吗？')) return;
+    setSeatBusy(seat);
+    try {
+      const current=await fetchRoomInfo(room);
+      if (!current || current.started || current.hostSeat===seat) throw Error('房间状态已变化，请重新确认');
+      await leaveSeat({room,seat,credentials,override});
+      window.history.replaceState(null,'',buildHash(setup.count,null,setup.distribution,room));
+      setSetup(prev=>({...prev,seat:null,credentials:null}));
+      setRoomError(null);
+      setRoomInfo(await fetchRoomInfo(room));
+    } catch (e) { setRoomError((e as Error).message); }
+    finally { setSeatBusy(null); }
+  }
+
   async function takeSeat(targetSeat: string) {
     if (setup.room === null || setup.seat === targetSeat) return;
     setRoomError(null);
@@ -801,6 +818,9 @@ export function App() {
             <span className="dim">
               {setup.seat === null ? '观战中' : `你的座位：座位 ${Number(setup.seat) + 1}`}
             </span>
+            {roomInfo && !started && setup.seat!==null && (isHost
+              ? <small>满座时请对方先起身，再点空位换座</small>
+              : <button className="btn" disabled={seatBusy!==null} onClick={()=>void standUp()}>起身换座</button>)}
             {account !== null && (
               <span className="room-chip" title="你的玩家 UID">
                 <span className="dim">

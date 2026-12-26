@@ -63,7 +63,7 @@ export function playerView(room,viewerId) {
     events:room.audit||[],
     notes:room.players.flatMap(member=>playerNotes(member).map(note=>member.name+' · '+note.text))
   } : undefined;
-  return {refereeActive,debug,code:room.code,version:room.version,hostId:room.hostId,capacity:room.capacity,challengeId:room.challengeId,viewerId,
+  return {swap:room.swap,refereeActive,debug,code:room.code,version:room.version,hostId:room.hostId,capacity:room.capacity,challengeId:room.challengeId,viewerId,
     players:room.players.map(p=>({id:p.id,name:p.name,skill:p.skill,skillUsed:p.skillUsed,beaconUsed:p.beaconUsed,hand:(p.hand||[]).map(t=>({id:t.id,slot:t.slot,removed:t.removed,hint:t.hint,...(p.id===viewerId||t.removed?{kind:t.kind,value:t.value}:{})}))})),
     notes:playerNotes(viewer),game:room.game?{...room.game}:null};
 }

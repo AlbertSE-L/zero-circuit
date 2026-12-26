@@ -98,7 +98,7 @@ export function view(room,id){
     if(cue)vision.push({id:p.id,cue});
   }
   return {
-    code:room.code,v:room.v,hostId:room.hostId,phase:room.phase,config:room.config,me:id,message:room.message||'',lastFirstLeaderId:room.lastFirstLeaderId||null,
+    swap:room.swap,code:room.code,v:room.v,hostId:room.hostId,phase:room.phase,config:room.config,me:id,message:room.message||'',lastFirstLeaderId:room.lastFirstLeaderId||null,
     players:room.players.map(p=>({id:p.id,name:p.name,role:room.phase==='finished'||p.id===id?p.role:null})),
     vision,
     game:g?{id:g.id,actionId:g.actionId,firstLeaderId:g.firstLeaderId,round:g.round,leader:g.leader,team:g.team,revealed:g.revealed,rejects:g.rejects,history:g.history,proposals:g.proposals,winner:g.winner,reason:g.reason,assassinated:g.assassinated,

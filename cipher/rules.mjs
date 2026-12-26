@@ -40,11 +40,11 @@ function begin(r){
   key:shuffle([...Array(9).fill(first),...Array(8).fill(1-first),...Array(7).fill(2),3])})
 }
 export function move(r,i,b){
- const {cmd,k,j}=b,ps=r.players,p=ps[i],host=i===0,lobby=r.phase==='lobby',done=r.phase==='done'
+ const {cmd,k,j}=b,ps=r.players,p=ps[i],host=i===(r.host??0),lobby=r.phase==='lobby',done=r.phase==='done'
  check(b.step===r.step,'局面已变化，请重新选择')
  if(cmd==='leave'||cmd==='kick'){
   const target=cmd==='leave'?i:j
-  check(cmd==='leave'||(host&&Number.isInteger(j)&&j>0&&ps[j]),'无法移除')
+  check(cmd==='leave'||(host&&Number.isInteger(j)&&j!==i&&ps[j]),'无法移除')
   ps.splice(target,1);balance(ps);r.phase='lobby'
  }else if(host&&cmd==='stop'&&!lobby){
   r.phase='lobby'
@@ -100,7 +100,7 @@ export function view(r,i){
  const p=r.players[i],canMark=p.role!=='spy'&&p.team===r.turn&&r.phase==='guess'
  const players=r.players.map(({name,team,role,marks})=>({name,team,role,marks:canMark&&team===p.team?marks:[]}))
  const {code,v,step,phase,free,words,history,open,guesses,turn,winner}=r
- const base={code,v,step,phase,free,me:i,players,rev:p.rev}
+ const base={host:r.host??0,swap:r.swap,code,v,step,phase,free,me:i,players,rev:p.rev}
  if(phase==='lobby')return base
  return {...base,words,history,open,guesses,turn,winner,remaining:remaining(r),
   colors:r.key.map((c,k)=>open[k]||phase==='done'||p.role==='spy'?c:null)}

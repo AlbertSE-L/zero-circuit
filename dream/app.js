@@ -1,3 +1,10 @@
+function swapPanel(r){
+ const me=r.me,x=r.swap,button=(cmd,label,i=0)=>btn(cmd,label,'','data-n="'+i+'"')
+ if(r.players.length<2)return ''
+ const body=x?((x.from+1)+' 号申请与 '+(x.to+1)+' 号换座 '+(me===x.to?button('accept','同意换座'):'')+([x.from,x.to].includes(me)||r.host===me?button('cancel','取消申请'):'')):
+ r.players.map((p,i)=>i===me?'<span> 我在 '+(i+1)+' 号 </span>':button('swap',(i+1)+' · '+esc(p.name),i)).join(' ')
+ return '<div class="panel"><b>换座</b> '+body+'</div>'
+}
 import {transport,resources} from './connection.js'
 const $=s=>document.querySelector(s),table=$('#table'),zoom=$('#zoom')
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -160,7 +167,7 @@ function results(fresh){
 }
 function render(fresh=false){
  queueMicrotask(checkImages)
- const {phase,players,me,lead,waiting}=r,host=me===0,lobby=phase==='lobby',end=phase==='end'
+ const {phase,players,me,lead,waiting}=r,host=me===r.host,lobby=phase==='lobby',end=phase==='end'
  const opened=[...document.querySelectorAll('#table details[open]')].map(d=>d.id)
  const cycles=$('#cycles')?.value||'1'
  const active=document.activeElement?.id
@@ -170,7 +177,8 @@ function render(fresh=false){
  if(lobby||end){
   html+=`<div class="intro"><h1>${end?'梦境终章':'等待入席'}</h1><p>${end?'同分并列 · 总分排名':'3–12 人 · 满 3 人即可开始'}</p></div>`
   if(lobby)html+='<div class="cover">'+img(8)+img(19)+img(3)+'</div>'
-  html+='<div class="panel">'+players.map((p,i)=>({...p,i})).sort((a,b)=>b.score-a.score).map(({i,score})=>`<div class="line row"><span>${end&&score===Math.max(...players.map(q=>q.score))?'✦ ':''}${name(i)} ${i===me?'· 你':''} ${i===0?'· 房主':''}</span>${end?'<b>'+score+' 分</b>':host&&i?btn('kick','移出','','data-n="'+i+'"'):''}</div>`).join('')+'</div>'
+  html+='<div class="panel">'+players.map((p,i)=>({...p,i})).sort((a,b)=>b.score-a.score).map(({i,score})=>`<div class="line row"><span>${end&&score===Math.max(...players.map(q=>q.score))?'✦ ':''}${name(i)} ${i===me?'· 你':''} ${i===r.host?'· 房主':''}</span>${end?'<b>'+score+' 分</b>':host&&i!==me?btn('kick','移出','','data-n="'+i+'"'):''}</div>`).join('')+'</div>'
+  if(lobby)html+=swapPanel(r)
   html+=host?`<select id="cycles" aria-label="轮数"><option value="1">每人织梦一次</option><option value="2">每人织梦两次</option></select>`+btn(end?'again':'start',end?'再来一局':'开始游戏','gold',players.length<3?'disabled':''):'等待房主开始'
  }else{
   const labels={hint:'织梦人选画',pick:'提交手牌',vote:'寻找原画',reveal:'梦境揭晓'}
@@ -192,7 +200,7 @@ function render(fresh=false){
  html+='<details id="options"><summary>房间管理 · 离开</summary><p>返回大厅保留座位。局中释放座位或移出玩家会结束当前对局。</p>'
  if(host&&!lobby){
   html+=btn('abort','回到等待室')
-  players.forEach((p,i)=>{html+=`<div class="line row"><span>${name(i)}</span>${waiting.includes(i)?btn('skip',phase==='hint'?'换织梦人':'跳过','','data-n="'+i+'"'):''}${i?btn('kick','移出','','data-n="'+i+'"'):''}</div>`})
+  players.forEach((p,i)=>{html+=`<div class="line row"><span>${name(i)}</span>${waiting.includes(i)?btn('skip',phase==='hint'?'换织梦人':'跳过','','data-n="'+i+'"'):''}${i!==me?btn('kick','移出','','data-n="'+i+'"'):''}</div>`})
  }
  table.innerHTML=html+btn('leave','释放座位并离开')+'</details>'
  if($('#cycles'))$('#cycles').value=cycles

@@ -1,3 +1,10 @@
+function swapPanel(r){
+ const me=r.players.findIndex(p=>p.id===r.me),x=r.swap
+ if(r.players.length<2)return ''
+ const body=x?((x.from+1)+' 号申请与 '+(x.to+1)+' 号换座 '+(me===x.to?button('accept','同意换座'):'')+([x.from,x.to].includes(me)||r.hostId===r.me?button('cancel','取消申请'):'')):
+ r.players.map((p,i)=>i===me?'<span> 我在 '+(i+1)+' 号 </span>':button('swap',(i+1)+' · '+String(p.name),i)).join(' ')
+ return '<div class="panel"><b>换座</b> '+body+'</div>'
+}
 const app=document.querySelector('#app'),notice=document.querySelector('#notice');
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const button=(cmd,label,value='',disabled=false)=>`<button type="button" data-cmd="${cmd}" data-value="${esc(value)}" ${disabled?'disabled':''}>${esc(label)}</button>`;
@@ -65,7 +72,7 @@ function render(){
     ${g?.firstLeaderId?`<p>本局首发队长 ${esc(seatName(g.firstLeaderId))} · 每局随机且默认避开上一局首发</p>`:''}
     <details><summary>本桌公开角色配置</summary><p>${Object.entries(catalog.roles).filter(([key])=>r.config.pool.includes(key)).map(([key,role])=>esc(role.name)+' × '+r.config.pool.filter(v=>v===key).length).join(' · ')}</p></details></section>`;
   if(r.phase==='lobby'){
-    html+=roster;
+    html+=roster+swapPanel(r);
     html+=`<section class="panel"><h2>人数与版型</h2>${host?`<div id="setup">${setup(draft?.capacity||r.config.capacity,draft?.preset||r.config.preset,draft?.roles||r.config.pool)}</div>${button('configure','保存版型')}`:'<p>等待房主设置人数与版型。</p>'}<p>已加入 ${r.players.length} / ${r.config.capacity} 人</p>${host?button('start','开始发身份','',r.players.length!==r.config.capacity):'<p>等待房主开局。</p>'}</section>`;
   }else{
     const rule=catalog.playerRules[r.config.capacity];

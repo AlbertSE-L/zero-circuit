@@ -1,3 +1,10 @@
+function swapPanel(r){
+ const me=r.me,x=r.swap,button=btn
+ if(r.players.length<2)return ''
+ const body=x?((x.from+1)+' 号申请与 '+(x.to+1)+' 号换座 '+(me===x.to?button('accept','同意换座'):'')+([x.from,x.to].includes(me)||r.host===me?button('cancel','取消申请'):'')):
+ r.players.map((p,i)=>i===me?'<span> 我在 '+(i+1)+' 号 </span>':button('swap',(i+1)+' · '+esc(p.name),i)).join(' ')
+ return '<div class="panel"><b>换座</b> '+body+'</div>'
+}
 import {transport} from './connection.js'
 const $=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const btn=(cmd,text,arg='',cls='',off=false)=>`<button data-cmd="${cmd}" data-val="${arg}" class="${cls}" ${off?'disabled':''}>${text}</button>`
@@ -23,13 +30,13 @@ const net=transport({read:()=>({seat,state:r,selection:pick}),apply,notify,retry
   $('status').onclick=cancelable?net.cancel:()=>net.sync()
  }})
 function roster(lobby){
- const host=r.me===0
+ const host=r.me===r.host
  return teams.map((t,n)=>`<section><b class="tag c${n}">${t} · ${r.players.filter(p=>p.team===n).length}</b>`+
- r.players.map((p,j)=>p.team!==n?'':`<div class="row member"><span>${esc(p.name)}${j===r.me?' · 我':''}${j===0?' · 房主':''}<br><small class="badge">${roles[p.role]}</small></span>
+ r.players.map((p,j)=>p.team!==n?'':`<div class="row member"><span>${esc(p.name)}${j===r.me?' · 我':''}${j===r.host?' · 房主':''}<br><small class="badge">${roles[p.role]}</small></span>
  ${lobby&&host?btn('spy','情报',j)+btn('captain','队长',j):''}
  ${lobby&&(host||j===r.me)?btn('team','换队',j):''}
  ${!lobby&&p.role==='agent'&&(host||r.players[r.me].role==='captain'&&r.players[r.me].team===n)?btn('handoff','交棒',j):''}
- ${host&&j?btn('kick','移出',j):''}</div>`).join('')+'</section>').join('')
+ ${host&&j!==r.me?btn('kick','移出',j):''}</div>`).join('')+'</section>').join('')
 }
 function render(){
  const el=$('screen'),admin=$('manage')
@@ -41,12 +48,12 @@ function render(){
  ${btn('create','创建房间','','main')}<div class="row"><input id="room" placeholder="六位房间号" inputmode="numeric" maxlength="6" value="${esc(code)}">${btn('join','加入房间')}</div></section>`
   return
  }
- const lobby=r.phase==='lobby',done=r.phase==='done',host=r.me===0,me=r.players[r.me]
+ const lobby=r.phase==='lobby',done=r.phase==='done',host=r.me===r.host,me=r.players[r.me]
  const room=`<div class="row"><b>房间 ${r.code}</b>${btn('share','分享房间')}</div>`
  admin.innerHTML=(lobby?'':'<details><summary>房间 '+r.code+' · 成员与管理</summary>'+room+roster(false)+(host?btn('stop','终止回房')+' '+btn('again','立即重开'):'')+'</details>')+
  '<div class="row"><a href="/">回大厅 · 保留座位</a>'+btn('leave','退出房间')+'</div>'
  if(lobby){
-  el.innerHTML=room+'<p>每队 2–8 人 · '+(r.free?'全员执行（情报官除外）':'仅队长执行')+'</p>'+
+  el.innerHTML=room+swapPanel(r)+'<p>每队 2–8 人 · '+(r.free?'全员执行（情报官除外）':'仅队长执行')+'</p>'+
    (host?'<div class="bar">'+btn('shuffle','随机分队')+btn('mode','切换执行模式')+'</div>':'')+roster(true)+(host?'<div class="bar">'+btn('start','开始行动','','main')+'</div>':'等待房主开始')
   return
  }

@@ -15,7 +15,7 @@ for(let n=5;n<=15;n++)test('潮汐 '+n+' 人三轮托管',()=>{
   for(const [i,p] of r.players.entries()){
    const t=view(r,i).task
    const others=r.players.map((_,j)=>j).filter(j=>j!==i)
-   const target=r.players.findIndex(p=>p.role===1)
+   const target=r.players.findIndex(p=>p.role===7?false:p.role!==3&&p.role!==6)
    act(i,'act',[3,7].includes(p.role)&&t.count?[target]:p.role===6?[r.players.findIndex(p=>p.role===2)]:others.slice(0,t.count))
   }
   assert.equal(r.phase,'review')
@@ -69,4 +69,16 @@ for(let size=5;size<=15;size++)test(size+' 人并发联机与一次性主持授�
  assert.ok(fresh.grant)
  await host('revoke',current.step)
  assert.ok((await desk('attach',fresh)).error)
+})
+
+test('5–15 人共 2200 次发牌互斥',()=>{
+ for(let n=5;n<=15;n++)for(let k=0;k<200;k++){
+  const r={phase:'lobby',players:Array.from({length:n},(_,i)=>({name:String(i)}))}
+  move(r,0,{cmd:'start',step:r.step})
+  const all=[...r.players.map(p=>p.role),...r.bluffs,...(n>=6?[r.mask]:[])]
+  assert.ok(all.every(Number.isInteger))
+  assert.equal(new Set(all).size,all.length)
+  assert.equal(r.bluffs.length,n>=7?3:0)
+  r.players.forEach((p,i)=>{if(p.role!==7)assert.equal(view(r,i).identity.bluffs,undefined)})
+ }
 })

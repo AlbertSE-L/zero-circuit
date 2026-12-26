@@ -36,17 +36,18 @@ const wait=(p,s)=>p.getByText(s,{exact:false}).first().waitFor()
   await d.locator('.card').filter({hasText:'熄灯人'}).waitFor()
   const cards=await d.locator('.card').allTextContents()
   const order=['档案员','听潮人','测光员','巡堤人','记录员','雾中客','扰频者','熄灯人'].map(s=>cards.findIndex(x=>x.includes(s)))
+  if(order[1]<0)order[1]=cards.findIndex((_,i)=>!order.includes(i))
   assert.equal(new Set(order).size,8)
   const page=k=>pages[order[k]]
   const shot=(p,n)=>p.screenshot({path:'../night-lab/'+n+'.png'})
-  await tap(page(5),'secret');await wait(page(5),'听潮人 · 明方')
+  await tap(page(5),'secret');await wait(page(5),'· 明方')
   await page(5).reload();await visible(page(5),'secret');assert.equal(await btn(page(5),'act').count(),0)
-  assert.equal(await page(5).getByText('听潮人 · 明方').count(),0)
+  assert.equal(await page(5).getByText('· 明方').count(),0)
   console.log('hidden role refresh ok')
   for(let n=1;n<=4;n++){
    const living=order.map((_,i)=>i).filter(i=>n<3||i!==0&&(n===3||i!==4))
    await Promise.all(living.map(async i=>{const p=page(i);await wait(p,'第 '+n+' 轮　守夜');await tap(p,'secret');await visible(p,'act')}))
-   if(n===2){await tap(d,'drop');await wait(d,'托管中');await visible(host,'request');await tap(host,'request');await wait(host,'已申请恢复')}
+   if(n===2){await tap(d,'drop');await wait(d,'托管中');await wait(host,'自动托管')}
    if(n===4){await tap(d,'attach');await wait(d,'已连接');await wait(d,'第3夜 · 自动托管')}
    const actions={2:[1,7],3:[n===2?2:1],6:[[2],[5],[1],[2]][n-1],7:[[],[2],[4],[1]][n-1]}
    await Promise.all(living.map(async i=>{

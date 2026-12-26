@@ -1,3 +1,4 @@
+import {exchange} from './shared/swap.mjs'
 import {harborHandler} from './harbor/handler.mjs'
 import {cipherHandler} from './cipher/handler.mjs'
 
@@ -14,9 +15,9 @@ import challenges from './modules/challenges.mjs';
 import skills from './modules/skills.mjs';
 import {rulesInfo,startGame,applyAction,playerView} from './modules/rules.mjs';
 const base=new URL('./',import.meta.url),secret=()=>randomBytes(24).toString('hex'),id=()=>randomBytes(8).toString('hex');
-export function createServer({dataDir=new URL('./.data/',base),allow=makeLimiter()}={}) {
+export function createServer({dataDir=new URL('./.data/',base),allow=makeLimiter(),harborStore}={}) {
   const allowAssets=makeLimiter();const sweeps=[];
-  const harbor=harborHandler(dataDir,sweeps,allow);
+  const harbor=harborHandler(dataDir,sweeps,allow,harborStore);
   const handleCipher=cipherHandler(dataDir,sweeps,allow);
   let dream;
   async function handleDream(req,res,path){
@@ -81,7 +82,7 @@ export function createServer({dataDir=new URL('./.data/',base),allow=makeLimiter
         if(rooms.size>=policy.roomsPerGame)throw new Error('房间数已达上限');let code;do{code=String(randomInt(100000,1000000));}while(rooms.has(code));
         const player={id:id(),token:secret(),name:nameOf(body.name)},room={schema:1,code,hostId:player.id,players:[player],game:null,version:1};configure(room);persist(room);record(req,res,'create','circuit',code,player.name);return send(res,201,{token:player.token,room:playerView(room,player.id)});
       }
-      const m=url.pathname.match(/^\/api\/rooms\/(\d{6})(?:\/(join|start|action|reset|configure|kick|transfer|referee))?$/);if(!m)return send(res,404,{error:'接口不存在'});
+      const m=url.pathname.match(/^\/api\/rooms\/(\d{6})(?:\/(join|start|action|reset|configure|kick|transfer|swap|accept|cancel|referee))?$/);if(!m)return send(res,404,{error:'接口不存在'});
       const stored=rooms.get(m[1]);if(!stored)return send(res,404,{error:'房间不存在，请检查房间号'});const action=m[2];
       const r=structuredClone(stored);
       if(req.method==='POST'&&action==='join'){
@@ -92,8 +93,9 @@ export function createServer({dataDir=new URL('./.data/',base),allow=makeLimiter
       if(req.method==='GET'&&!action){if(url.searchParams.get('since')===String(r.version)){res.writeHead(204,{'Cache-Control':'no-store'});return res.end()}return send(res,200,playerView(r,p.id))}
       if(req.method!=='POST')return send(res,405,{error:'不支持此方法'});
       if(body.version!==r.version)return send(res,409,{error:'房间状态刚刚变化，已刷新，请确认后重试'});
-      if(action!=='action'&&p.id!==r.hostId)return send(res,403,{error:'只有房主可以进行此操作'});
-      if(action==='start'){
+      const exchanged=exchange(r,r.players.indexOf(p),action,body.j,!r.game)
+      if(!exchanged&&action!=='action'&&p.id!==r.hostId)return send(res,403,{error:'只有房主可以进行此操作'});
+      if(exchanged){}else if(action==='start'){
         if(r.game)throw new Error('已经开始，不能重复发牌');if(r.players.length!==r.capacity)throw new Error('请等待所有玩家到齐');r.game=startGame(r.players,challenges.find(c=>c.id===r.challengeId),r.hostId);
       }else if(action==='action'){if(!r.game)throw new Error('还未开始');const beforeNotes=p.notes.length;
         const choice=body.action||{};

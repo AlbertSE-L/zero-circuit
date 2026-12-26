@@ -49,13 +49,13 @@ function advance(r){
  }
 }
 export function move(r,i,b,count){
- const ps=r.players,p=ps[i],host=i===0,cmd=b.cmd
+ const ps=r.players,p=ps[i],host=i===(r.host??0),cmd=b.cmd
  check(b.step===r.step)
  if(['kick','abort','start','next','skip','again'].includes(cmd))check(host,'仅房主可操作')
  if(cmd==='abort')reset(r)
  else if(cmd==='kick'||cmd==='leave'){
   const j=cmd==='leave'?i:b.target
-  check(Number.isInteger(j)&&ps[j]&&(cmd==='leave'||j>0),'座位不正确')
+  check(Number.isInteger(j)&&ps[j]&&(cmd==='leave'||j!==i),'座位不正确')
   if(r.phase!=='lobby')reset(r)
   ps.splice(j,1)
  }else if(cmd==='start'||cmd==='again'){
@@ -102,7 +102,7 @@ export function move(r,i,b,count){
 }
 export function view(r,i){
  const reveal=['reveal','end'].includes(r.phase),p=r.players[i]
- return {code:r.code,v:r.v,step:r.step,me:i,phase:r.phase,lead:r.lead,hint:r.hint,round:r.round,total:r.total,
+ return {host:r.host??0,swap:r.swap,code:r.code,v:r.v,step:r.step,me:i,phase:r.phase,lead:r.lead,hint:r.hint,round:r.round,total:r.total,
   players:r.players.map(q=>({name:q.name,score:q.score,skip:q.skip,...(reveal?{gain:q.gain,vote:q.vote}:{})})),
   waiting:waiting(r),hand:['hint','pick'].includes(r.phase)?p.hand:[],own:p.pick,
   vote:p.vote==null?null:r.players[p.vote].pick,

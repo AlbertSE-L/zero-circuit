@@ -1,0 +1,30 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>暮港 · 虚拟玩家实验室</title><style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#183d48,transparent 58%),#081722;color:#e0edf1;font:15px/1.65 system-ui;min-height:100vh}main{max-width:980px;margin:auto;padding:5vw 4vw}small,a{color:#86decd;letter-spacing:.1em}h1{font-size:clamp(24px,5vw,42px);margin:10px 0;color:#ffdfa6}p{color:#a9c2c9}form,.cards{display:flex;flex-wrap:wrap;gap:10px;align-items:end}label,article{flex:1 1 120px}select,button,article{background:#132e3b;color:inherit;border:1px solid #365363;padding:12px;border-radius:10px;font:inherit}select{display:block;width:100%}button{background:#9ce4cc;color:#0a2b32;font-weight:700;cursor:pointer}button:disabled{opacity:.5}article b{display:block;font-size:24px;color:#ffdfa6}#scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{text-align:right;padding:9px;border-bottom:1px solid #284652}td:first-child,th:first-child{text-align:left}th{color:#86decd}#msg{min-height:32px;color:#ffdfa6}
+</style><main><small>HARBOR　 /　 LOCAL LAB　 03—04</small><h1>虚拟玩家实验室</h1><a href="/harbor/">返回暮港 ↗</a>
+<p>本机独立模拟 · 不创建真实房间。每组先检查 250 次发牌，再以随机行动与表决测试完整对局。每夜随机切换模拟主持与自动托管。</p>
+<form><label>人数<select id="size"><option value="0">全部 5–15 人</option></select></label><label>版型<select id="mode"></select></label><label>每组对局<select id="count"><option>1</option><option selected>25</option><option>100</option></select></label><button>运行模拟</button><button type="button" id="export" disabled>导出 JSON</button></form>
+<p id="msg" role="status">等待运行 · 经典仅八人，全部共 45 组</p><div class="cards"></div><p>检查发牌冲突、醉酒与中毒、越权裁决、重复事件、座位视野和私密备注。超过 35 夜记为未完局。明暗胜场仅反映随机策略。</p><div id="scroll"><table></table></div></main>
+<script>
+const $=s=>document.querySelector(s),modes={all:'全部',tide:'潮汐',classic:'经典八人',calm:'晴港',storm:'风暴',custom:'自选'}
+for(let n=5;n<=15;n++)$('#size').add(new Option(n+' 人',n))
+for(const [k,v] of Object.entries(modes))$('#mode').add(new Option(v,k))
+let report
+$('form').onsubmit=async e=>{
+ e.preventDefault()
+ $('button').disabled=$('#export').disabled=true
+ $('.cards').innerHTML=$('table').innerHTML=''
+ $('#msg').textContent='运行中，正在核对每位玩家的视野…'
+ try{
+ const res=await fetch('/lab/run?'+new URLSearchParams({size:$('#size').value,mode:$('#mode').value,games:$('#count').value}),{method:'POST'})
+ report=await res.json()
+ if(report.error)throw Error(report.error)
+ $('#msg').textContent=report.rows.length+' 组完成 · '+report.ms+' ms · 未完局 '+report.totals.capped
+ const fields={games:'对局',deals:'发牌',views:'视野检查',manual:'模拟裁决',auto:'托管',both:'醉毒叠加'}
+ $('.cards').innerHTML=Object.entries(fields).map(([k,v])=>'<article>'+v+'<b>'+report.totals[k].toLocaleString()+'</b></article>').join('')
+ $('table').innerHTML='<tr>'+['版型','人数','局数','明胜','暗胜','未完','均夜','醉酒反馈','中毒反馈','叠加'].map(v=>'<th>'+v+'</th>').join('')+'</tr>'+report.rows.map(r=>'<tr>'+[modes[r.mode],r.size,r.games,r.light,r.dark,r.capped,(r.nights/r.games).toFixed(1),r.drunk,r.poison,r.both].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')
+ $('#export').disabled=false
+ }catch(e){$('#msg').textContent='未通过 · '+e.message}finally{$('button').disabled=false}
+}
+$('#export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='harbor-lab.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+</script></html>
