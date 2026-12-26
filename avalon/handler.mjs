@@ -1,3 +1,4 @@
+import {lobby} from '../shared/lobby.mjs'
 import {exchange} from '../shared/swap.mjs'
 import {policy,watchRooms,makeLimiter} from '../limits.mjs';
 import {randomBytes,randomInt,randomUUID} from 'node:crypto';
@@ -96,10 +97,10 @@ function commit(room){
               return json(200,view(stored,player.id));
             }
             if(body.gameId!==stored.game?.id||body.actionId!==stored.game?.actionId)return json(409,{error:'本轮已结束，请查看最新状态后再操作'});
-          }else if(body.v!==stored.v || body.gameId!==undefined && body.gameId!==(stored.game?.id??null))return json(409,{error:'桌面刚有变化，请查看最新状态后再操作'});
+          }else if(!['prepare','unprepare'].includes(body.cmd)&&body.v!==stored.v || body.gameId!==undefined && body.gameId!==(stored.game?.id??null))return json(409,{error:'桌面刚有变化，请查看最新状态后再操作'});
           room=structuredClone(stored);
           if(['configure','start','reset','transfer','abort','kick','rebuild'].includes(body.cmd) && player.id!==room.hostId)return json(403,{error:'只有房主可以操作'});
-          if(exchange(room,room.players.findIndex(p=>p.id===player.id),body.cmd,Number(body.value))){}
+          if(lobby(room,room.players.findIndex(p=>p.id===player.id),body.cmd,body.lobbyRev)||exchange(room,room.players.findIndex(p=>p.id===player.id),body.cmd,Number(body.value))){}
           else if(body.cmd==='configure'){
             if(room.phase!=='lobby')throw Error('请先结束当前对局');
             const config=configure(body.capacity,body.preset,body.roles);

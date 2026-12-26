@@ -1,3 +1,7 @@
+function readyBar(r){
+ const ok=r.readySeats[r.players.findIndex(p=>p.id===r.me)],make=button
+ return '<section class="panel"><b>准备 '+(r.players.length-r.waitingNames.length)+' / '+r.players.length+'</b> '+make(ok?'unprepare':'prepare',ok?'取消准备':'我已准备')+(r.waitingNames.length?'<p>等待 '+r.waitingNames.map(esc).join('、')+'</p>':' · 全员已准备')+'</section>'
+}
 function swapPanel(r){
  const me=r.players.findIndex(p=>p.id===r.me),x=r.swap
  if(r.players.length<2)return ''
@@ -11,7 +15,7 @@ const button=(cmd,label,value='',disabled=false)=>`<button type="button" data-cm
 function saved(storage,key){try{return JSON.parse(storage.getItem(key)||'null')}catch{return null}}
 let catalog,state,seat=saved(sessionStorage,'avalon-seat'),busy=false,readPromise=null,pendingRequest=null,showRole=false,selected=[],selectionKey='',draft=null;
 const invitation=new URLSearchParams(location.search).get('room');
-if(invitation && seat?.code!==invitation)seat=null;
+seat=saved(localStorage,'avalon-last-seat');if(!invitation||seat?.code!==invitation)seat=null;
 const phases={lobby:'准备室',reveal:'确认身份',proposal:'队长组队',teamVote:'全员投票',mission:'秘密任务',assassination:'刺杀梅林',finished:'最终揭晓'};
 const name=id=>state.players.find(p=>p.id===id)?.name||'未知玩家';
 const seatName=id=>{const i=state.players.findIndex(p=>p.id===id);return `${i+1}号 ${name(id)}`};
@@ -38,7 +42,7 @@ function home(){
     <section class="panel"><label class="label" for="nickname">你的昵称</label><input id="nickname" maxlength="16" autocomplete="nickname">
     <h2>召集圆桌</h2><div id="setup">${setup()}</div>${button('create','创建房间')}
     <details ${invitation?'open':''}><summary>加入朋友的房间</summary><label class="label" for="room-code">六位房间号</label><input id="room-code" inputmode="numeric" maxlength="6" value="${esc(/^\d{6}$/.test(invitation)?invitation:'')}">${button('join','加入房间')}</details>
-    ${saved(localStorage,'avalon-last-seat')?button('resume','恢复最近座位'):''}</section>`;
+    </section>`;
 }
 function renderPrivate(){
   const me=state.players.find(p=>p.id===state.me),role=catalog.roles[me.role];
@@ -72,7 +76,7 @@ function render(){
     ${g?.firstLeaderId?`<p>本局首发队长 ${esc(seatName(g.firstLeaderId))} · 每局随机且默认避开上一局首发</p>`:''}
     <details><summary>本桌公开角色配置</summary><p>${Object.entries(catalog.roles).filter(([key])=>r.config.pool.includes(key)).map(([key,role])=>esc(role.name)+' × '+r.config.pool.filter(v=>v===key).length).join(' · ')}</p></details></section>`;
   if(r.phase==='lobby'){
-    html+=roster+swapPanel(r);
+    html+=roster+swapPanel(r)+readyBar(r);
     html+=`<section class="panel"><h2>人数与版型</h2>${host?`<div id="setup">${setup(draft?.capacity||r.config.capacity,draft?.preset||r.config.preset,draft?.roles||r.config.pool)}</div>${button('configure','保存版型')}`:'<p>等待房主设置人数与版型。</p>'}<p>已加入 ${r.players.length} / ${r.config.capacity} 人</p>${host?button('start','开始发身份','',r.players.length!==r.config.capacity):'<p>等待房主开局。</p>'}</section>`;
   }else{
     const rule=catalog.playerRules[r.config.capacity];
@@ -124,7 +128,7 @@ function paintBusy(){
     else if(target.dataset.busyDisabled!==undefined){target.disabled=target.dataset.busyDisabled==='true';delete target.dataset.busyDisabled}
   }
 }
-function rememberSeat(){sessionStorage.setItem('avalon-seat',JSON.stringify(seat));localStorage.setItem('avalon-last-seat',JSON.stringify(seat));history.replaceState(null,'','?room='+seat.code)}
+function rememberSeat(){history.replaceState(null,'','?room='+seat.code);sessionStorage.setItem('avalon-seat',JSON.stringify(seat));localStorage.setItem('avalon-last-seat',JSON.stringify(seat));history.replaceState(null,'','?room='+seat.code)}
 function clearSeat(forget=false){
   if(forget&&saved(localStorage,'avalon-last-seat')?.token===seat?.token)localStorage.removeItem('avalon-last-seat');
   seat=null;state=null;pendingRequest=null;showRole=false;sessionStorage.removeItem('avalon-seat');
@@ -160,7 +164,7 @@ async function send(cmd,extra={}){
   if(busy){notice.textContent='正在提交上一步操作，请稍候';return false}
   if(pendingRequest&&cmd!=='retry'){notice.textContent='请先重试上一操作以确认结果';return false}
   const requestId=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
-  const payload=cmd==='retry'?pendingRequest:{...seat,cmd,v:state?.v,gameId:state?.game?.id??null,actionId:state?.game?.actionId,requestId,...extra};
+  const payload=cmd==='retry'?pendingRequest:{...seat,cmd,lobbyRev:state?.lobbyRev,v:state?.v,gameId:state?.game?.id??null,actionId:state?.game?.actionId,requestId,...extra};
   busy=true;paintBusy();
   try{
     await readPromise;
@@ -198,6 +202,7 @@ app.addEventListener('click',async event=>{
     }
     if(cmd==='resume'){seat=saved(localStorage,'avalon-last-seat');if(seat)rememberSeat();await send('read');return}
     if(cmd==='create'||cmd==='join'){
+      if(cmd==='join'&&saved(localStorage,'avalon-last-seat')?.code===document.querySelector('#room-code').value.trim())return location.assign('?room='+document.querySelector('#room-code').value.trim())
       const name=document.querySelector('#nickname').value.trim();
       if(!name)throw Error('请先填写昵称');
       const extra=cmd==='create'?configValues():{code:document.querySelector('#room-code').value.trim()};

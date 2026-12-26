@@ -32,6 +32,8 @@ test('暮港：八人并发、私密视野、控制台失联、重启托管、�
  await desk('attach')
  assert.ok((await desk('attach',{session:'another-session-01'})).error)
  const {step}=await send(0,'sync')
+ const prepare=async()=>{const r=await send(0,'sync');await Promise.all(seats.map((_,i)=>send(i,'prepare',{step:r.step,lobbyRev:r.lobbyRev})))}
+ await prepare()
  const first=await send(0,'start',{step})
  const states=await Promise.all(seats.map((_,i)=>send(i,'sync')))
  for(const s of states){
@@ -57,7 +59,7 @@ test('暮港：八人并发、私密视野、控制台失联、重启托管、�
  assert.equal((await send(4,'sync')).review,undefined)
  await desk('attach')
  assert.ok((await desk('judge',{id:job.id,values:[],reason:'late'})).error)
- const again=await send(0,'again',{step:saved.step})
+ const lobby=await send(0,'again',{step:saved.step});assert.equal(lobby.phase,'lobby');await prepare();const again=await send(0,'start',{step:lobby.step})
  assert.equal(again.night,1);assert.notEqual(again.step,first.step)
  assert.ok((await send(1,'act',{step:first.step,targets:[]})).error)
  const kick=await send(0,'kick',{step:again.step,j:1})

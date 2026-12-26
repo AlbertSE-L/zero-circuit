@@ -51,6 +51,7 @@ test('帮派 API：六人同时操作、抢筹冲突、确认失效、幂等重�
   for(let i=1;i<6;i++){const result=await request({code,cmd:'join',name:'QA-'+i});seats.push({code,token:result.data.token});state=result.data}
   async function read(i=0){return (await request({...seats[i],cmd:'read'})).data}
   function action(i,cmd,value,s){return {...seats[i],cmd,value,v:s.v,requestId:randomUUID(),dealId:s.dealId,stage:s.stage,chipEpoch:s.chipEpoch,expectedChip:s.players[i].chip,expectedTargetVersion:s.chipVersions[value]||0}}
+  await Promise.all(seats.map(seat=>request({...seat,cmd:'prepare',lobbyRev:state.lobbyRev})));state=await read()
   state=(await request({...seats[0],cmd:'start',v:state.v})).data;
   assert.ok(state.dealId);
   // Everyone sees the same table version. Disjoint chips must all succeed.
@@ -67,6 +68,7 @@ test('帮派 API：六人同时操作、抢筹冲突、确认失效、幂等重�
   // Abort keeps seats and resets the match; non-host cannot abort.
   state=await read();assert.equal((await request({...seats[1],cmd:'abort',v:state.v})).status,400);
   state=(await request({...seats[0],cmd:'abort',v:state.v})).data;assert.equal(state.phase,'lobby');
+  await Promise.all(seats.map(seat=>request({...seat,cmd:'prepare',lobbyRev:state.lobbyRev})));state=await read()
   state=(await request({...seats[0],cmd:'start',v:state.v})).data;
   assert.equal((await request(oldReady)).status,409);
   for(let stage=0;stage<4;stage++){

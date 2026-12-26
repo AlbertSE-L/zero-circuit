@@ -1,3 +1,7 @@
+function readyBar(r){
+ const ok=r.readySeats[r.me],make=btn
+ return '<section class="panel"><b>准备 '+(r.players.length-r.waitingNames.length)+' / '+r.players.length+'</b> '+make(ok?'unprepare':'prepare',ok?'取消准备':'我已准备')+(r.waitingNames.length?'<p>等待 '+r.waitingNames.map(esc).join('、')+'</p>':' · 全员已准备')+'</section>'
+}
 function swapPanel(r){
  const me=r.me,x=r.swap,button=btn
  if(r.players.length<2)return ''
@@ -11,7 +15,7 @@ const btn=(cmd,text,arg='',cls='',off=false)=>`<button data-cmd="${cmd}" data-va
 const teams=['红队','蓝队'],roles={spy:'◉ 情报官',captain:'♛ 执行队长',agent:'普通队员'}
 const code=new URLSearchParams(location.search).get('room')||''
 let seat=JSON.parse(localStorage.getItem('cipher-seat')||'null'),r,pick=-1,key=false,timer,down,holding
-if(code&&seat&&seat.code!==code)seat=null
+if(!code||seat&&seat.code!==code)seat=null
 function notify(s){$('toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2600)}
 function apply(data){
  if(data.token){
@@ -50,10 +54,10 @@ function render(){
  }
  const lobby=r.phase==='lobby',done=r.phase==='done',host=r.me===r.host,me=r.players[r.me]
  const room=`<div class="row"><b>房间 ${r.code}</b>${btn('share','分享房间')}</div>`
- admin.innerHTML=(lobby?'':'<details><summary>房间 '+r.code+' · 成员与管理</summary>'+room+roster(false)+(host?btn('stop','终止回房')+' '+btn('again','立即重开'):'')+'</details>')+
- '<div class="row"><a href="/">回大厅 · 保留座位</a>'+btn('leave','退出房间')+'</div>'
+ admin.innerHTML=(lobby?'':'<details><summary>房间 '+r.code+' · 成员与管理</summary>'+room+roster(false)+(host?btn('stop','终止回房')+' '+btn('again','回准备室'):'')+'</details>')+
+ '<div class="row"><a href="/">回大厅 · 保留座位</a>'+(lobby||done?btn('leave','退出房间'):'')+'</div>'
  if(lobby){
-  el.innerHTML=room+swapPanel(r)+'<p>每队 2–8 人 · '+(r.free?'全员执行（情报官除外）':'仅队长执行')+'</p>'+
+  el.innerHTML=room+swapPanel(r)+readyBar(r)+'<p>每队 2–8 人 · '+(r.free?'全员执行（情报官除外）':'仅队长执行')+'</p>'+
    (host?'<div class="bar">'+btn('shuffle','随机分队')+btn('mode','切换执行模式')+'</div>':'')+roster(true)+(host?'<div class="bar">'+btn('start','开始行动','','main')+'</div>':'等待房主开始')
   return
  }
@@ -120,6 +124,7 @@ document.addEventListener('click',e=>{
  if(!b||b.disabled)return
  if(e.detail&&(!down||down.drag||down.target!==b||down.step!==r?.step))return
  const cmd=b.dataset.cmd,j=Number(b.dataset.val)
+ if(cmd==='join'&&JSON.parse(localStorage.getItem('cipher-seat')||'null')?.code===$('room').value.trim())return location.assign('?room='+$('room').value.trim())
  if(cmd==='create'||cmd==='join')return net.send(cmd,{name:$('name').value.trim(),code:$('room').value.trim()})
  if(cmd==='share')return share()
  if(cmd==='key'){key=!key;return renderDraft()}
@@ -131,7 +136,7 @@ document.addEventListener('click',e=>{
   return net.send(cmd,{k:pick})
  }
  if(cmd==='spy'||cmd==='captain')return net.send('role',{role:cmd,j})
- const warn={pass:'结束本轮并交给对方？',again:'重新发词并开始新局？',stop:'结束本局并回房？',kick:'移出该玩家？',leave:'释放座位并退出？',handoff:'转交执行权？'}
+ const warn={pass:'结束本轮并交给对方？',again:'作废并回准备室？',stop:'结束本局并回房？',kick:'移出该玩家？',leave:'释放座位并退出？',handoff:'转交执行权？'}
  if(warn[cmd]&&!confirm(warn[cmd]+(['kick','leave'].includes(cmd)&&!['done','lobby'].includes(r.phase)?' 这将终止本局。':'')))return
  net.send(cmd,{j})
 })

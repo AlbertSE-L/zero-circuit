@@ -23,6 +23,8 @@ test('梦境回廊 12人并发、重连、隐藏投票与全局轮换',async t=>
  for(let i=1;i<12;i++)seats.push(await call({cmd:'join',code:a.code,name:'测试'+i}))
  const ask=(i,cmd,step,card)=>call({cmd,step,card,code:a.code,token:seats[i].token})
  const all=()=>Promise.all(seats.map((_,i)=>ask(i,'sync')))
+ const prepare=async()=>{const state=await ask(0,'sync');await Promise.all(seats.map(x=>call({cmd:'prepare',token:x.token,code:a.code,lobbyRev:state.lobbyRev,step:state.step})))}
+ await prepare()
  let state=await ask(0,'start',(await ask(0,'sync')).step)
  const first=state.lead,leads=new Set()
  for(let n=0;n<12;n++){
@@ -50,7 +52,7 @@ test('梦境回廊 12人并发、重连、隐藏投票与全局轮换',async t=>
  }
  assert.equal(state.phase,'end')
  assert.equal(leads.size,12)
- assert.notEqual((await ask(0,'again',state.step)).lead,first)
+ const lobby=await ask(0,'again',state.step);assert.equal(lobby.phase,'lobby');await prepare();assert.notEqual((await ask(0,'start',lobby.step)).lead,first)
 })
 
 test('梦境回廊 6 人：回执丢失、重复操作、跨阶段拒绝',async t=>{
@@ -64,6 +66,7 @@ test('梦境回廊 6 人：回执丢失、重复操作、跨阶段拒绝',async 
  const a=await send('create',{},{name:'房主'});code=a.code
  const seats=[a]
  for(let i=1;i<6;i++)seats.push(await send('join',{},{name:'座位'+i}))
+ await Promise.all(seats.map(p=>send('prepare',p,{step:seats.at(-1).step})))
  const s=await send('start',a,{step:seats.at(-1).step})
  const lead=seats[s.lead],hand=(await send('sync',lead)).hand
  const op='1'.repeat(32),payload={op,step:s.step,card:hand[0]}

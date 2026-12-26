@@ -61,6 +61,9 @@ test('API：持久化恢复、鉴权、状态版本保护、错误回滚和玩�
   const b=(await req(path+'/join','POST',{name:'Beta'})).data;
   assert.equal((await req(path+'/start','POST',{version:b.room.version},b.token)).status,403);
   assert.equal((await req(path+'/start','POST',{version:a.room.version},a.token)).status,409);
+  assert.equal((await req(path+'/start','POST',{version:b.room.version},a.token)).status,400)
+  await Promise.all([a,b].map(x=>req(path+'/prepare','POST',{lobbyRev:0},x.token)))
+  b.room=(await req(path,'GET',null,a.token)).data
   const started=await req(path+'/start','POST',{version:b.room.version},a.token);assert.equal(started.status,200);
   const v=started.data.version;assert.equal(started.data.players[1].hand[0].value,undefined);assert.equal(started.data.players[0].token,undefined);assert.equal(started.data.players[0].hand[0].kind,'blue');
   const before=readFileSync(join(dir,a.room.code+'.json'),'utf8');const invalid=await req(path+'/action','POST',{version:v,action:{type:'pair',ownId:'bad',targetId:'bad'}},a.token);assert.equal(invalid.status,400);assert.equal(readFileSync(join(dir,a.room.code+'.json'),'utf8'),before);

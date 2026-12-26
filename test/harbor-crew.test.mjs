@@ -51,6 +51,7 @@ for(let size=5;size<=15;size++)test(size+' 人并发联机与一次性主持授�
  assert.ok(others.every(x=>x.token))
  if(size===15)assert.ok((await call({cmd:'join',name:'超员'})).error)
  let current=await host('sync')
+ await Promise.all([a,...others].map(x=>call({cmd:'prepare',token:x.token,step:current.step,lobbyRev:current.lobbyRev})))
  await host('start',current.step)
  const state=await desk('attach',{grant})
  assert.equal(state.players.length,size)

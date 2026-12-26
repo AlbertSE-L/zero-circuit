@@ -1,8 +1,9 @@
+import {lobby} from '../shared/lobby.mjs'
 import {exchange} from '../shared/swap.mjs'
 import {policy,watchRooms,makeLimiter} from '../limits.mjs';
 
 import {randomBytes,randomInt,randomUUID} from 'node:crypto';
-import {readFileSync, mkdirSync, readdirSync, writeFileSync, renameSync} from 'node:fs';
+import {unlinkSync,readFileSync, mkdirSync, readdirSync, writeFileSync, renameSync} from 'node:fs';
 import {record} from '../analytics.mjs';
 import {act,deal,view,mods} from './engine.mjs';
 const html=readFileSync(new URL('./index.html',import.meta.url));
@@ -53,9 +54,19 @@ return async function handleGang(req,res,path){
    if(r.phase!=='play'||b.dealId!==r.dealId||b.stage!==r.stage)return json({error:'阶段已变化，请查看桌面后重新操作'},409);
    if(b.cmd==='ready'?b.chipEpoch!==r.chipEpoch:b.expectedChip!==r.chips[i]||b.value&&b.expectedTargetVersion!==(r.chipVersions?.[b.value]||0))return json({error:'筹码已变化，请查看桌面后重新操作'},409);
    r.receipts??=[];r.receipts.push({token:b.token,id:b.requestId,signature});r.receipts=r.receipts.slice(-250);
- }else if(b.v!==r.v||b.dealId!==undefined&&b.dealId!==r.dealId)return json({error:'桌面刚有变化，请查看后重试'},409);
+ }else if(!['prepare','unprepare'].includes(b.cmd)&&b.v!==r.v||b.dealId!==undefined&&b.dealId!==r.dealId)return json({error:'桌面刚有变化，请查看后重试'},409);
  if(['start','next','mod','random','undo','again','abort'].includes(b.cmd)&&i!==(r.host??0))throw Error('需要房主操作');
- if(exchange(r,i,b.cmd,Number(b.value))){i=r.players.findIndex(p=>p.token===b.token)}
+ if(b.cmd==='leave'){
+  if(r.phase!=='lobby'&&!(r.phase==='result'&&Math.max(r.wins,r.losses)===3))throw Error('局中请返回大厅')
+  const host=r.players[r.host??0];r.players.splice(i,1);r.swap=null
+  if(!r.players.length){unlinkSync(new URL(r.code+'.json',saves));rooms.delete(r.code)}
+  else{
+   if(r.phase!=='lobby'){r.mods=r.initialMods||[];Object.assign(r,{phase:'lobby',wins:0,losses:0,hands:null,board:null,events:[],history:[],chips:[],ready:[]})}
+   r.host=Math.max(0,r.players.indexOf(host));r.v++;commit(r)
+  }
+  return json({left:true})
+ }
+ if(lobby(r,i,b.cmd,b.lobbyRev)||exchange(r,i,b.cmd,Number(b.value))){i=r.players.findIndex(p=>p.token===b.token)}
  else if(b.cmd==='undo'){if(r.phase!=='lobby'||!r.undo?.length)throw Error('没有可撤销修正');r.mods=r.undo.pop()}
  else if(['mod','random'].includes(b.cmd)){
  if(b.cmd==='random'){const pool=Object.keys(mods).filter(k=>mods[k][0]===b.value&&!r.mods.includes(k));if(!pool.length)throw Error('该组已选满');b.value=pool[randomInt(pool.length)]}

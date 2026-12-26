@@ -1,3 +1,4 @@
+import {readiness} from '../shared/lobby.mjs'
 import {randomInt,randomBytes} from 'node:crypto';
 import skillModules from './skills.mjs';
 export const rulesInfo={id:'ordered-pairs-v1',name:'有序回路',version:'1.0',minPlayers:2,maxPlayers:5};
@@ -63,7 +64,7 @@ export function playerView(room,viewerId) {
     events:room.audit||[],
     notes:room.players.flatMap(member=>playerNotes(member).map(note=>member.name+' · '+note.text))
   } : undefined;
-  return {swap:room.swap,refereeActive,debug,code:room.code,version:room.version,hostId:room.hostId,capacity:room.capacity,challengeId:room.challengeId,viewerId,
+  return {...readiness(room),swap:room.swap,refereeActive,debug,code:room.code,version:room.version,hostId:room.hostId,capacity:room.capacity,challengeId:room.challengeId,viewerId,
     players:room.players.map(p=>({id:p.id,name:p.name,skill:p.skill,skillUsed:p.skillUsed,beaconUsed:p.beaconUsed,hand:(p.hand||[]).map(t=>({id:t.id,slot:t.slot,removed:t.removed,hint:t.hint,...(p.id===viewerId||t.removed?{kind:t.kind,value:t.value}:{})}))})),
     notes:playerNotes(viewer),game:room.game?{...room.game}:null};
 }

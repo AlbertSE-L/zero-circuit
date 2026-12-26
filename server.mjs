@@ -1,3 +1,4 @@
+import {lobby} from './shared/lobby.mjs'
 import {exchange} from './shared/swap.mjs'
 import {harborHandler} from './harbor/handler.mjs'
 import {cipherHandler} from './cipher/handler.mjs'
@@ -7,7 +8,7 @@ import http from 'node:http';
 import {record} from './analytics.mjs';
 import {createGangHandler} from './gang/handler.mjs';
 import {createAvalonHandler} from './avalon/handler.mjs';
-import {readFileSync,writeFileSync,renameSync,mkdirSync,existsSync,readdirSync} from 'node:fs';
+import {unlinkSync,readFileSync,writeFileSync,renameSync,mkdirSync,existsSync,readdirSync} from 'node:fs';
 import {randomBytes,randomInt} from 'node:crypto';
 import {networkInterfaces} from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -82,7 +83,7 @@ export function createServer({dataDir=new URL('./.data/',base),allow=makeLimiter
         if(rooms.size>=policy.roomsPerGame)throw new Error('房间数已达上限');let code;do{code=String(randomInt(100000,1000000));}while(rooms.has(code));
         const player={id:id(),token:secret(),name:nameOf(body.name)},room={schema:1,code,hostId:player.id,players:[player],game:null,version:1};configure(room);persist(room);record(req,res,'create','circuit',code,player.name);return send(res,201,{token:player.token,room:playerView(room,player.id)});
       }
-      const m=url.pathname.match(/^\/api\/rooms\/(\d{6})(?:\/(join|start|action|reset|configure|kick|transfer|swap|accept|cancel|referee))?$/);if(!m)return send(res,404,{error:'接口不存在'});
+      const m=url.pathname.match(/^\/api\/rooms\/(\d{6})(?:\/(prepare|unprepare|leave|join|start|action|reset|configure|kick|transfer|swap|accept|cancel|referee))?$/);if(!m)return send(res,404,{error:'接口不存在'});
       const stored=rooms.get(m[1]);if(!stored)return send(res,404,{error:'房间不存在，请检查房间号'});const action=m[2];
       const r=structuredClone(stored);
       if(req.method==='POST'&&action==='join'){
@@ -92,8 +93,18 @@ export function createServer({dataDir=new URL('./.data/',base),allow=makeLimiter
       const auth=req.headers.authorization?.replace(/^Bearer /,'');const p=r.players.find(p=>p.token===auth);if(!p)return send(res,403,{error:'身份凭据失效，请重新加入'});
       if(req.method==='GET'&&!action){if(url.searchParams.get('since')===String(r.version)){res.writeHead(204,{'Cache-Control':'no-store'});return res.end()}return send(res,200,playerView(r,p.id))}
       if(req.method!=='POST')return send(res,405,{error:'不支持此方法'});
-      if(body.version!==r.version)return send(res,409,{error:'房间状态刚刚变化，已刷新，请确认后重试'});
-      const exchanged=exchange(r,r.players.indexOf(p),action,body.j,!r.game)
+      if(!['prepare','unprepare'].includes(action)&&body.version!==r.version)return send(res,409,{error:'房间状态刚刚变化，已刷新，请确认后重试'});
+      if(action==='leave'){
+       if(r.game?.status==='playing')throw Error('局中请返回大厅')
+       r.players.splice(r.players.indexOf(p),1);r.swap=null
+       if(!r.players.length){unlinkSync(new URL(r.code+'.json',dataDir));rooms.delete(r.code)}
+       else{if(p.id===r.hostId)r.hostId=r.players[0].id
+        if(r.game){r.game=null;r.audit=[];r.players.forEach(q=>{delete q.hand;delete q.notes})}
+        r.version++;persist(r)}
+       return send(res,200,{left:true})
+      }
+      if(action==='start'&&p.id!==r.hostId)return send(res,403,{error:'仅房主可操作'})
+      const exchanged=lobby(r,r.players.indexOf(p),action,body.lobbyRev,!r.game)||exchange(r,r.players.indexOf(p),action,body.j,!r.game)
       if(!exchanged&&action!=='action'&&p.id!==r.hostId)return send(res,403,{error:'只有房主可以进行此操作'});
       if(exchanged){}else if(action==='start'){
         if(r.game)throw new Error('已经开始，不能重复发牌');if(r.players.length!==r.capacity)throw new Error('请等待所有玩家到齐');r.game=startGame(r.players,challenges.find(c=>c.id===r.challengeId),r.hostId);

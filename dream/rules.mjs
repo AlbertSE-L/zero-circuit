@@ -1,3 +1,4 @@
+import {readiness} from '../shared/lobby.mjs'
 import {randomInt,randomUUID} from 'node:crypto'
 export function check(ok,msg='操作已过期，请刷新'){if(!ok)throw Error(msg)}
 function mix(a){
@@ -63,7 +64,7 @@ export function move(r,i,b,count){
   reset(r)
   const choices=ps.map((_,n)=>n).filter(n=>ps[n].id!==r.first)
   r.lead=choices[randomInt(choices.length)];r.first=ps[r.lead].id
-  r.total=ps.length*(b.cycles===2?2:1)
+  r.total=ps.length*(r.cycles===2?2:1)
   r.deck=mix(Array.from({length:count},(_,n)=>n));r.discard=[]
   round(r)
  }else if(cmd==='next'){
@@ -102,7 +103,7 @@ export function move(r,i,b,count){
 }
 export function view(r,i){
  const reveal=['reveal','end'].includes(r.phase),p=r.players[i]
- return {host:r.host??0,swap:r.swap,code:r.code,v:r.v,step:r.step,me:i,phase:r.phase,lead:r.lead,hint:r.hint,round:r.round,total:r.total,
+ return {...readiness(r),cycles:r.cycles||1,host:r.host??0,swap:r.swap,code:r.code,v:r.v,step:r.step,me:i,phase:r.phase,lead:r.lead,hint:r.hint,round:r.round,total:r.total,
   players:r.players.map(q=>({name:q.name,score:q.score,skip:q.skip,...(reveal?{gain:q.gain,vote:q.vote}:{})})),
   waiting:waiting(r),hand:['hint','pick'].includes(r.phase)?p.hand:[],own:p.pick,
   vote:p.vote==null?null:r.players[p.vote].pick,

@@ -91,6 +91,8 @@ test('阿瓦隆 API：多人、版本冲突、重启恢复、非法操作和身�
   for(let i=1;i<5;i++){result=await request('join',{code,name:'Guest'+i});seats.push(result.data.token)}
   assert.equal((await request('start',{code,token:seats[1],v:result.data.v})).status,403);
   assert.equal((await request('start',{code,token:seats[0],v:1})).status,409);
+  await Promise.all(seats.map(token=>request('prepare',{token,code,lobbyRev:0})))
+  result=await request('read',{token:seats[0],code})
   result=await request('start',{code,token:seats[0],v:result.data.v});assert.equal(result.data.phase,'reveal');
   for(const token of seats){
     const read=await request('read',{code,token});assert.equal(read.status,200);
@@ -153,7 +155,7 @@ test('阿瓦隆 API：5–10 人同时确认和投票，幂等重试，隔离旧
   const h=await harness(t);
   for(let count=5;count<=10;count++){
     const seats=await h.setup(count),host=seats[0];
-    const started=await h.admin(host,'start');assert.equal(started.status,200);
+    await prepare(h,seats);const started=await h.admin(host,'start');assert.equal(started.status,200);
     const state=started.data;
     const results=await Promise.all(seats.map(seat=>h.action(seat,'reveal',state)));
     assert.ok(results.every(r=>r.status===200),JSON.stringify(results));
@@ -173,7 +175,7 @@ test('阿瓦隆 API：5–10 人同时确认和投票，幂等重试，隔离旧
     assert.ok(mission.every(r=>r.status===200));
     const firstId=state.game.firstLeaderId;
     assert.equal((await h.admin(host,'abort')).status,200);
-    const restarted=await h.admin(host,'start');assert.notEqual(restarted.data.game.firstLeaderId,firstId);
+    await prepare(h,seats);const restarted=await h.admin(host,'start');assert.notEqual(restarted.data.game.firstLeaderId,firstId);
     assert.equal((await h.action(host,'reveal',state)).status,409);
     await h.restart();
     assert.equal((await h.read(host)).game.firstLeaderId,restarted.data.game.firstLeaderId);
@@ -182,7 +184,7 @@ test('阿瓦隆 API：5–10 人同时确认和投票，幂等重试，隔离旧
 
 test('阿瓦隆 API：局中踢人、重建跟随新房号、退出释放与房主权限',async t=>{
   const h=await harness(t),seats=await h.setup(),host=seats[0],guest=seats[1];
-  const started=await h.admin(host,'start');
+  await prepare(h,seats);const started=await h.admin(host,'start');
   assert.equal((await h.admin(guest,'abort')).status,403);
   assert.equal((await h.admin(guest,'kick',seats[2].id)).status,403);
   assert.equal((await h.admin(guest,'rebuild')).status,403);
@@ -224,3 +226,9 @@ test('阿瓦隆前端：轮询进行时点击不会丢失，提交沿用点击�
   assert.equal(requests[1].gameId,'game');assert.equal(requests[1].actionId,'round');assert.ok(requests[1].requestId);
   assert.equal(context.busy,false);
 });
+
+async function prepare(h,seats){
+ const {lobbyRev}=await h.read(seats[0])
+ const responses=await Promise.all(seats.map(s=>h.request('prepare',{...s,lobbyRev})))
+ assert.ok(responses.every(x=>x.status===200))
+}

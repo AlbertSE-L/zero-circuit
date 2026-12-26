@@ -1,3 +1,4 @@
+import {lobby} from '../shared/lobby.mjs'
 import {snapshots} from '../harbor/archive.mjs'
 import {exchange} from './swap.mjs'
 import {randomInt,randomUUID} from 'node:crypto'
@@ -85,7 +86,15 @@ export function roomsHandler(dataDir,sweeps,allow,{game,root,check,move,view,off
     r.step=randomUUID()
    }else{
     const actor=r.players[i]
-    if(game==='harbor')move(r,i,b,count)
+    if(cmd==='leave'&&!['lobby','done','end','setup'].includes(r.phase))throw Error('局中请返回大厅，座位会保留')
+    // Joining changes step, but does not invalidate the other seats’ readiness.
+    if(cmd==='again')b.cmd=game==='dream'?'abort':'stop'
+    if(lobby(r,i,cmd,b.lobbyRev??0)){}
+    else if(game==='dream'&&cmd==='cycles'){
+     check(i===(r.host??0)&&r.phase==='lobby'&&b.step===r.step&&[1,2].includes(b.cycles))
+     r.cycles=b.cycles;r.step=randomUUID()
+    }
+    else if(game==='harbor')move(r,i,b,count)
     else{
      if(['swap','accept','cancel'].includes(cmd))check(r.step===b.step,'换座申请已过期')
      const h=r.players[r.host??0]
@@ -101,7 +110,7 @@ export function roomsHandler(dataDir,sweeps,allow,{game,root,check,move,view,off
    if(!r.players.length){if(store)save(r);else unlinkSync(new URL(r.code+'.json',dir));rooms.delete(r.code);return json({left:true})}
    changed=r.code
    save(r)
-   if(adding||cmd==='start'||cmd==='again')record(req,res,cmd==='again'?'start':cmd,game,r.code,r.players[i].name)
+   if(adding||cmd==='start')record(req,res,cmd,game,r.code,r.players[i].name)
    return json(cmd==='leave'?{left:true}:{...view(r,i),token:adding?r.players[i].token:undefined})
   }catch(e){json({error:e.code||e instanceof SyntaxError?'请求处理失败':e.message},400)}
  }

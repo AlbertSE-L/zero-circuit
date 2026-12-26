@@ -51,6 +51,7 @@ delete process.env.D1_API_TOKEN
  }
  await host.getByText(/候船厅.*8 \/ 15/).waitFor()
  const old=await getControl()
+ const before=await call('sync',{token:tokens[0]});await Promise.all(tokens.map(token=>call('prepare',{token,step:before.step,lobbyRev:before.lobbyRev})))
  await send(0,'start',{step:(await sync()).step})
  await Promise.all(tokens.map(async(_,i)=>{
   const r=await sync(i)

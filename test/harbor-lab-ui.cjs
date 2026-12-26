@@ -28,6 +28,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
   d.on('pageerror',e=>errors.push(e.message));d.on('dialog',x=>x.accept())
   await d.goto((await p.evaluate(()=>window.ticket)).split('\n')[1])
   await tap(d,'attach');await d.waitForSelector('.card')
+ const before=await call('sync',{token:tokens[0]});await Promise.all(tokens.map(token=>call('prepare',{token,step:before.step,lobbyRev:before.lobbyRev})))
   await tap(p,'start');await p.waitForSelector('[data-do=secret]')
   await Promise.all(tokens.map(async(token,i)=>{
    const r=await call('sync',{token})

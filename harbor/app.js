@@ -29,6 +29,10 @@ async function share(code,ticket){
  catch(e){if(e.name!=='AbortError')prompt('复制完整邀请',text)}
 }
 const modes={tide:'潮汐',classic:'经典八人',calm:'晴港',storm:'风暴',custom:'自选'}
+function readyBar(r){
+ const ok=r.readySeats[r.me],make=btn
+ return '<section class="panel"><b>准备 '+(r.players.length-r.waitingNames.length)+' / '+r.players.length+'</b> '+make(ok?'unprepare':'prepare',ok?'取消准备':'我已准备')+(r.waitingNames.length?'<p>等待 '+r.waitingNames.map(esc).join('、')+'</p>':' · 全员已准备')+'</section>'
+}
 function configuration(r,host){
  const mode=r.mode||'tide',o=r.options||{}
  const controls=Object.entries(modes).map(([k,v])=>btn('mode-'+k,v,k===mode?'primary':'',k==='classic'&&r.players.length>8)).join('')
@@ -37,7 +41,7 @@ function configuration(r,host){
 }
 function players(){
  let auth=JSON.parse(localStorage.getItem('harbor-seat')||'null'),r,picks=[],shown=false
- if(room&&room!==auth?.code)auth=null
+ if(!room||room!==auth?.code)auth=null
  const net=transport({read:()=>({seat:auth,state:r,selection:picks}),retryable:['act','cast'],notify:toast,
   snapshot:s=>({...s,identity:null,mail:[],recap:null,v:-1}),
   restore(s,a){r=s;picks=a||[];render()},
@@ -80,7 +84,7 @@ function players(){
   const {players:ps,phase,me,identity:id,waiting}=r,task=phase==='night'&&!shown?null:r.task,host=me===r.host,lobby=phase==='lobby',done=phase==='done'
   const invite='<div class="row"><span class="tag">房间 '+r.code+'</span>'+btn('share','邀请好友')+'</div>'
   const min=r.fixed?8:5,max=r.fixed?8:15
-  let out=lobby?invite+configuration(r,host)+'<h2>候船厅　'+ps.length+' / '+max+'</h2><small>按入座顺序围坐 · '+min+' 人起可开局，随机发放身份</small>':
+  let out=lobby?invite+configuration(r,host)+readyBar(r)+'<h2>候船厅　'+ps.length+' / '+max+'</h2><small>按入座顺序围坐 · '+min+' 人起可开局，随机发放身份</small>':
    '<div class="row"><span class="tag">第 '+r.night+' 轮　'+phases[phase]+'</span><b>存活 '+ps.filter(p=>!p.dead).length+' 人</b></div>'
   if(!lobby&&!done){
    out+='<div class="row"><small>'+seat(me)+' · '+esc(ps[me].name)+(ps[me].dead?' · 已出局':'')+'</small>'+btn('secret',shown?'收起情报':phase==='night'?'查看身份与行动':'查看身份与情报')+'</div>'
@@ -99,7 +103,7 @@ function players(){
    const x=r.swap
    out+=x?'<section>'+seat(x.from)+' 请求与 '+seat(x.to)+' 换座<div class="bar">'+(me===x.to?btn('accept','同意换座','primary'):'')+([x.from,x.to].includes(me)||host?btn('cancel','取消申请'):'')+'</div></section>':'<p>换座 · 点击另一位玩家，待对方同意后交换。</p>'
   }
-  if(lobby)out+=host?btn('start','点亮信标 · 开局','full primary',!!r.issue||!!r.swap||ps.length<min||ps.length>max):'<p>等待房主开局</p>'
+  if(lobby)out+=host?btn('start','点亮信标 · 开局','full primary',!!r.waitingNames.length||!!r.issue||!!r.swap||ps.length<min||ps.length>max):'<p>等待房主开局</p>'
   if(task)out+='<div class="foot"><small>'+(picks.length?'已选 '+names(picks):task.count?'点选座位后确认':'无须选择目标')+'</small><div class="bar">'+(task.skip?btn('skip','弃权'):'')+btn('act',phase==='vote'?'确认投票':'确认守夜','primary',picks.length!==task.count)+'</div></div>'
   if(['nominate','vote'].includes(phase)){
    const b=r.ballot,turn=b?.order[0]
@@ -124,13 +128,14 @@ function players(){
   app.innerHTML=status+out
   refreshDesk()
   manage.innerHTML=(host?'<section><b>说书人 · 不占座</b><p class="muted">只交给一位可信主持。领取后可查看全局，重开仍有效。</p><div class="bar">'+btn('invite',r.invited?'换发并复制邀请':'复制说书人邀请')+(r.invited?btn('revoke','撤销','danger'):'')+'</div></section>':'')+
-   '<details id="admin"><summary>房间 '+r.code+' · 座位管理</summary>'+(lobby?'':invite)+(host&&!lobby?'<div class="bar">'+btn('stop','终止回房','danger')+btn('again','重新发牌')+'</div>':'')+
-   (host?ps.map((p,i)=>i===r.host?'':'<div class="row log"><span>'+seat(i)+' '+esc(p.name)+'</span>'+btn('kick'+i,'移出')+'</div>').join(''):'')+'</details><div class="row"><a href="/">回大厅 · 保留座位</a>'+btn('leave','退出房间','danger')+'</div>'
+   '<details id="admin"><summary>房间 '+r.code+' · 座位管理</summary>'+(lobby?'':invite)+(host&&!lobby?'<div class="bar">'+btn('stop','终止回房','danger')+'</div>':'')+
+   (host?ps.map((p,i)=>i===r.host?'':'<div class="row log"><span>'+seat(i)+' '+esc(p.name)+'</span>'+btn('kick'+i,'移出')+'</div>').join(''):'')+'</details><div class="row"><a href="/">回大厅 · 保留座位</a>'+(lobby||done?btn('leave','退出房间','danger'):'')+'</div>'
   for(const id of opened)if($(id))$(id).open=true
  }
  document.addEventListener('click',e=>{
   const cmd=e.target.closest('[data-do]')?.dataset.do
   if(!cmd)return
+  if(cmd==='join'&&JSON.parse(localStorage.getItem('harbor-seat')||'null')?.code===$('code').value.trim())return location.assign('?room='+$('code').value.trim())
   if(['create','join'].includes(cmd))return net.send(cmd,{name:$('name').value.trim(),code:$('code').value.trim()})
   if(cmd==='secret'){shown=!shown;render();return}
   if(cmd.startsWith('mode-'))return net.send('mode',{mode:cmd.slice(5)})

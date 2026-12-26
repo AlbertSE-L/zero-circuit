@@ -1,3 +1,4 @@
+import {readiness} from '../shared/lobby.mjs'
 import {randomInt,randomUUID} from 'node:crypto'
 import words from './words.mjs'
 export function check(ok,msg){if(!ok)throw Error(msg)}
@@ -100,7 +101,7 @@ export function view(r,i){
  const p=r.players[i],canMark=p.role!=='spy'&&p.team===r.turn&&r.phase==='guess'
  const players=r.players.map(({name,team,role,marks})=>({name,team,role,marks:canMark&&team===p.team?marks:[]}))
  const {code,v,step,phase,free,words,history,open,guesses,turn,winner}=r
- const base={host:r.host??0,swap:r.swap,code,v,step,phase,free,me:i,players,rev:p.rev}
+ const base={...readiness(r),host:r.host??0,swap:r.swap,code,v,step,phase,free,me:i,players,rev:p.rev}
  if(phase==='lobby')return base
  return {...base,words,history,open,guesses,turn,winner,remaining:remaining(r),
   colors:r.key.map((c,k)=>open[k]||phase==='done'||p.role==='spy'?c:null)}

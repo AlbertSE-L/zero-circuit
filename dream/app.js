@@ -1,3 +1,7 @@
+function readyBar(r){
+ const ok=r.readySeats[r.me],make=btn
+ return '<section class="panel"><b>准备 '+(r.players.length-r.waitingNames.length)+' / '+r.players.length+'</b> '+make(ok?'unprepare':'prepare',ok?'取消准备':'我已准备')+(r.waitingNames.length?'<p>等待 '+r.waitingNames.map(esc).join('、')+'</p>':' · 全员已准备')+'</section>'
+}
 function swapPanel(r){
  const me=r.me,x=r.swap,button=(cmd,label,i=0)=>btn(cmd,label,'','data-n="'+i+'"')
  if(r.players.length<2)return ''
@@ -12,7 +16,7 @@ const btn=(cmd,text,style='',extra='')=>`<button data-c="${cmd}" class="${style}
 const img=n=>`<img draggable="false" alt="梦境插画" src="cards/${n}.webp">`
 const invitation=new URLSearchParams(location.search).get('room')
 const key='dream-seat',saved=JSON.parse(localStorage.getItem(key)||'null')
-let seat=invitation&&invitation!==saved?.code?null:saved,r,selected,pos,pinned,deck=[],draft='',ctx,noticeTimer
+let seat=invitation&&invitation===saved?.code?saved:null,r,selected,pos,pinned,deck=[],draft='',ctx,noticeTimer
 const name=i=>esc(r.players[i]?.name)
 let sound=localStorage.getItem('dream-muted')!=='1'
 function audio(){ $('#audio').textContent=sound?'音效开':'音效关' }
@@ -178,7 +182,7 @@ function render(fresh=false){
   html+=`<div class="intro"><h1>${end?'梦境终章':'等待入席'}</h1><p>${end?'同分并列 · 总分排名':'3–12 人 · 满 3 人即可开始'}</p></div>`
   if(lobby)html+='<div class="cover">'+img(8)+img(19)+img(3)+'</div>'
   html+='<div class="panel">'+players.map((p,i)=>({...p,i})).sort((a,b)=>b.score-a.score).map(({i,score})=>`<div class="line row"><span>${end&&score===Math.max(...players.map(q=>q.score))?'✦ ':''}${name(i)} ${i===me?'· 你':''} ${i===r.host?'· 房主':''}</span>${end?'<b>'+score+' 分</b>':host&&i!==me?btn('kick','移出','','data-n="'+i+'"'):''}</div>`).join('')+'</div>'
-  if(lobby)html+=swapPanel(r)
+  if(lobby)html+=swapPanel(r)+readyBar(r)+'<p>每人织梦 '+r.cycles+' 次</p>'
   html+=host?`<select id="cycles" aria-label="轮数"><option value="1">每人织梦一次</option><option value="2">每人织梦两次</option></select>`+btn(end?'again':'start',end?'再来一局':'开始游戏','gold',players.length<3?'disabled':''):'等待房主开始'
  }else{
   const labels={hint:'织梦人选画',pick:'提交手牌',vote:'寻找原画',reveal:'梦境揭晓'}
@@ -202,8 +206,8 @@ function render(fresh=false){
   html+=btn('abort','回到等待室')
   players.forEach((p,i)=>{html+=`<div class="line row"><span>${name(i)}</span>${waiting.includes(i)?btn('skip',phase==='hint'?'换织梦人':'跳过','','data-n="'+i+'"'):''}${i!==me?btn('kick','移出','','data-n="'+i+'"'):''}</div>`})
  }
- table.innerHTML=html+btn('leave','释放座位并离开')+'</details>'
- if($('#cycles'))$('#cycles').value=cycles
+ table.innerHTML=html+(lobby||end?btn('leave','释放座位并离开'):'<a href="/">回大厅 · 保留座位</a>')+'</details>'
+ if($('#cycles')){const el=$('#cycles');el.value=String(r.cycles||1);el.disabled=!lobby;el.onchange=()=>send('cycles',{cycles:Number(el.value)})}
  for(const id of opened)if($('#'+id))$('#'+id).open=true
  if(active==='hint'&&$('#hint')){$('#hint').focus();$('#hint').setSelectionRange(caret,caret)}
 }
@@ -258,6 +262,7 @@ table.onclick=e=>{
  if(['hint','pick','vote'].includes(cmd)&&[...failed].some(i=>table.contains(i))){note('请先修复本轮卡面');return}
  if(cmd==='open'){pos=n;pinned=null;paint();zoom.showModal();return}
  if(cmd==='share')return share()
+ if(cmd==='join'&&saved?.code===$('#code').value.trim())return location.assign('?room='+saved.code)
  if(['create','join'].includes(cmd))return ready&&send(cmd,{name:$('#nickname').value,code:$('#code').value.trim()})
  if(['leave','kick','abort','skip'].includes(cmd)){
   const label={leave:'释放你的座位',kick:'移出 '+r.players[n]?.name,abort:'结束本局返回等待室',skip:'本轮跳过 '+r.players[n]?.name}

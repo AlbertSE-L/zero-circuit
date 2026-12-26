@@ -1,3 +1,4 @@
+import {readiness} from '../shared/lobby.mjs'
 import {exchange} from '../shared/swap.mjs'
 import {status,death,event} from './events.mjs'
 import {deal,dark,presets,extra,tips as extraTips} from './formation.mjs'
@@ -214,7 +215,7 @@ export function view(r,i){
  const mode=r.fixed?'classic':r.mode||'tide'
  let issue='',warnings=[]
  if(!playing&&r.players.length>=5)try{warnings=deal(r.players.length,mode,r.options).warnings}catch(e){issue=e.message}
- return {mode,options:r.options,issue,warnings,host:r.host??0,swap:r.swap,ballot:r.ballot,ballots:r.ballots||[],threshold:Math.ceil(players.filter(x=>!x.dead).length/2),fixed:!!r.fixed,invited:i===(r.host??0)&&!!(r.invite||r.grant),code,phase,step,v,night,...(i===(r.host??0)?{online:!!online,disconnected:!!r.disconnected,
+ return {...readiness(r),mode,options:r.options,issue,warnings,host:r.host??0,swap:r.swap,ballot:r.ballot,ballots:r.ballots||[],threshold:Math.ceil(players.filter(x=>!x.dead).length/2),fixed:!!r.fixed,invited:i===(r.host??0)&&!!(r.invite||r.grant),code,phase,step,v,night,...(i===(r.host??0)?{online:!!online,disconnected:!!r.disconnected,
    lastManual:!!r.audit?.at(-1)?.manual,
    review:r.job?{started:r.job.started,deadline:r.deadline,now:Date.now()}:null}:{} ),winner,log,me:i,players,waiting:phase==='night'?waiting.filter(j=>j===i):waiting,waitingCount:waiting.length,
   task:task(r,i),mail:p.mail,identity:playing?{name:roles[role],tip:role===9&&r.players.length===12?'奇数夜获知顺时针最近存活邻座是否属于暗方。':tips[role],side:evil(r,i)?'暗':'明',

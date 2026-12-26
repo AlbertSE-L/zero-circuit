@@ -87,7 +87,7 @@ export function transport({read,apply,expired,notify,display,retryable,restore,o
  function send(cmd,data={}){
   const {seat,state}=read()
   const id=Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16).padStart(8,'0')).join('')
-  return submit({...seat,...data,cmd,step:state?.step,op:id})
+  return submit({...seat,...data,cmd,lobbyRev:state?.lobbyRev,step:state?.step,op:id})
  }
  function start(){
   const {seat}=read()
