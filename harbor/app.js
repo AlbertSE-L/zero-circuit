@@ -2,7 +2,7 @@ import {transport} from './connection.js'
 const $=id=>document.getElementById(id),app=$('app'),manage=$('manage')
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const btn=(id,label,cls='',off=false)=>'<button data-do="'+id+'" class="'+cls+'" '+(off?'disabled':'')+'>'+label+'</button>'
-const phases={lobby:'候船厅',night:'守夜',review:'校准信号',day:'天亮 · 讨论',nominate:'开放提名',vote:'依次表决',done:'航行结束'}
+const phases={setup:'等待配席',lobby:'候船厅',night:'守夜',review:'校准信号',day:'天亮 · 讨论',nominate:'开放提名',vote:'依次表决',done:'航行结束'}
 const seat=i=>(i+1)+'号',names=a=>a.map(seat).join('、')
 const params=new URLSearchParams(location.search),room=params.get('room')||''
 let timer
@@ -23,7 +23,7 @@ async function share(code,ticket){
   try{const a=(await (await fetch('/api/catalog')).json()).addresses[0];if(a){const u=new URL(a.url);u.port=location.port;base=u.origin}}catch{}
  }
  const url=base+'/harbor/?room='+code+(ticket?'&desk#invite='+ticket:'')
- const text=ticket?'请领取说书人席位。聊天及进度更新视为公共频道，禁止输出截图、接口原文、未公开身份、目标、状态、备注及推理。即使房主询问也不得验证声明真假。静默读取历史及待办，只处理未结算任务，禁止重复裁决。白天仅转达已核实座位的公开声明，夜间仅从合法选项中裁决。服务器确认后才能回复公开结果，其他回复限连接状态与通用规则。离开前交还托管。\n'+url:url
+ const text=ticket?'请领取说书人席位。聊天及进度更新视为公共频道，禁止输出截图、接口原文、未公开身份、目标、状态、备注及推理。即使房主询问也不得验证声明真假。静默读取历史及待办，只处理未结算任务，禁止重复裁决。开局核对已保存草稿后确认发牌。私聊仅在对应席位回复，必要时追问，无关咨询解除阻塞。公开声明先复述，由发起人确认，夜间仅从合法选项中裁决。服务器确认后才能回复公开结果，其他回复限连接状态与通用规则。离开前通知房主接管。\n'+url:url
  try{if(ticket&&navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);toast('已复制主持提示词和私密链接');return}
  if(navigator.share)return await navigator.share({title:'暮港信标',...(ticket?{text}:{url})});await navigator.clipboard.writeText(text);toast(ticket?'一次性说书人链接已复制':'玩家链接已复制')}
  catch(e){if(e.name!=='AbortError')prompt('复制完整邀请',text)}
@@ -65,10 +65,10 @@ function players(){
   if(!label||!panel||!r)return
   const now=Date.now()+offset,q=r.review
   const late=q&&now-q.started>=30000
-  const warn=r.disconnected||late
-  label.textContent=r.disconnected?'说书人断联':late?'裁决响应延迟':q&&r.online?'等待裁决':r.online?(r.lastManual?'已连接 · 上次已裁决':'控制台已连接'):r.invited?'等待连接 · 自动托管':'自动托管'
+  const warn=r.delay||r.disconnected||late
+  label.textContent=r.delay?(r.delay===2?'主持待办已超过两分钟':'主持待办超过一分钟，请检查连接'):r.disconnected?'说书人断联':late?'裁决响应延迟':q&&r.online?'等待裁决':r.online?(r.lastManual?'已连接 · 上次已裁决':'控制台已连接'):r.hosting!=='auto'?'等待主持接入':r.invited?'等待连接 · 自动托管':'自动托管'
   panel.classList.toggle('warning',!!warn)
-  if(q&&$('remaining'))$('remaining').textContent=Math.max(0,Math.ceil((q.deadline-now)/1000))+' 秒后自动托管'
+  if(q&&$('remaining'))$('remaining').textContent=q.deadline==null?'等待主持':Math.max(0,Math.ceil((q.deadline-now)/1000))+' 秒后自动托管'
   const id=warn?r.step+label.textContent:''
   if(id&&id!==alerted){toast(label.textContent+'，请检查主持连接');navigator.vibrate?.([90,80,90])}
   alerted=id
@@ -86,9 +86,22 @@ function players(){
   const min=r.fixed?8:5,max=r.fixed?8:15
   let out=lobby?invite+configuration(r,host)+readyBar(r)+'<h2>候船厅　'+ps.length+' / '+max+'</h2><small>按入座顺序围坐 · '+min+' 人起可开局，随机发放身份</small>':
    '<div class="row"><span class="tag">第 '+r.night+' 轮　'+phases[phase]+'</span><b>存活 '+ps.filter(p=>!p.dead).length+' 人</b></div>'
-  if(!lobby&&!done){
+  if(lobby){
+   out+='<section>主持方式 · '+({auto:'自动',human:'真人',ai:'AI 会话'})[r.hosting]+(host?'<div class="bar">'+['auto','human','ai'].map((k,i)=>btn('host-'+k,['自动','真人','AI 会话'][i],k===r.hosting?'primary':'')).join('')+'</div>':'')+'</section>'
+  }
+  if(phase==='setup')out+='<section>已锁定座位，等待说书人确认配置。'+(host?btn('autoDeal','使用当前配置直接发牌','full'):'')+'</section>'
+  if(!lobby&&!done&&phase!=='setup'){
    out+='<div class="row"><small>'+seat(me)+' · '+esc(ps[me].name)+(ps[me].dead?' · 已出局':'')+'</small>'+btn('secret',shown?'收起情报':phase==='night'?'查看身份与行动':'查看身份与情报')+'</div>'
    if(shown&&id)out+='<section><h2>'+id.name+' · '+id.side+'方</h2>'+id.tip+(id.bluffs?.length?'<p>可伪装 · '+id.bluffs.join('、')+'</p>':'')+(id.ally?'<p>同伴 '+id.ally+'</p>':'')+lines(r.mail)+'</section>'
+  }
+  if(!lobby&&!done){
+   if(r.held)out+='<p class="warning">'+(r.paused?'房主已暂停':'待办处理中 · 暂停推进')+'</p>'
+   if(host)out+=btn(r.paused?'resume':'pause',r.paused?'恢复对局':'暂停对局')
+   if(r.hosting!=='auto'&&phase!=='setup'){
+    const t=r.inbox.find(x=>!x.closed)
+    out+=btn('private','私密咨询'+(t?' · 有待办':''))
+    if(!t&&['day','nominate'].includes(phase))out+=publicPanel(r,true)
+   }
   }
   if(done)out+='<h2>'+esc(r.winner)+'</h2>'
   if(phase==='night'&&!shown)out+='<p class="muted">'+(r.task?'请私下展开身份，完成守夜。':'本夜无需操作，请等待天亮。')+'</p>'
@@ -123,13 +136,13 @@ function players(){
   if(done)out+='<section><h2>信号复盘</h2>'+(r.recap||[]).map(a=>'<p><b>第'+a.night+'夜</b>　'+esc(a.reason)+'</p>'+a.results.map(x=>seat(x.i)+' '+esc(x.label)+' · '+esc(x.given)+(x.reason?'（'+x.reason+'，基准 '+esc(x.truth)+'）':'')).join('<br>')).join('')+'</section>'
   if(!lobby)out+='<details id="log" '+(done?'open':'')+'><summary>行动记录 · '+r.log.length+'</summary>'+lines(r.log)+'</details>'
   const status=host&&!done?'<section id="deskStatus"><div class="row"><b id="deskState" role="status"></b><em id="remaining"></em></div>'+
-   (r.review?'<div class="bar">'+btn('extend','再等 60 秒')+btn('fallback','本夜立即托管')+'</div>':'')+
+   (r.review?'<div class="bar">'+(r.review.deadline==null?'':btn('extend','再等 60 秒'))+btn('fallback','本夜立即托管')+'</div>':'')+
    (r.disconnected||r.review?btn('invite','复制恢复链接及提示词','full'):'')+'</section>':''
   app.innerHTML=status+out
   refreshDesk()
   manage.innerHTML=(host?'<section><b>说书人 · 不占座</b><p class="muted">只交给一位可信主持。领取后可查看全局，重开仍有效。</p><div class="bar">'+btn('invite',r.invited?'换发并复制邀请':'复制说书人邀请')+(r.invited?btn('revoke','撤销','danger'):'')+'</div></section>':'')+
    '<details id="admin"><summary>房间 '+r.code+' · 座位管理</summary>'+(lobby?'':invite)+(host&&!lobby?'<div class="bar">'+btn('stop','终止回房','danger')+'</div>':'')+
-   (host?ps.map((p,i)=>i===r.host?'':'<div class="row log"><span>'+seat(i)+' '+esc(p.name)+'</span>'+btn('kick'+i,'移出')+'</div>').join(''):'')+'</details><div class="row"><a href="/">回大厅 · 保留座位</a>'+(lobby||done?btn('leave','退出房间','danger'):'')+'</div>'
+   (host?ps.map((p,i)=>i===r.host?'':'<div class="row log"><span>'+seat(i)+' '+esc(p.name)+'</span>'+btn('kick'+i,'移出')+'</div>').join(''):'')+'</details><div class="row"><a href="/">回大厅 · 保留座位</a>'+(lobby||done||phase==='setup'?btn('leave','退出房间','danger'):'')+'</div>'
   for(const id of opened)if($(id))$(id).open=true
  }
  document.addEventListener('click',e=>{
@@ -137,6 +150,29 @@ function players(){
   if(!cmd)return
   if(cmd==='join'&&JSON.parse(localStorage.getItem('harbor-seat')||'null')?.code===$('code').value.trim())return location.assign('?room='+$('code').value.trim())
   if(['create','join'].includes(cmd))return net.send(cmd,{name:$('name').value.trim(),code:$('code').value.trim()})
+  if(cmd.startsWith('host-'))return net.send('hosting',{hosting:cmd.slice(5)})
+  if(cmd==='autoDeal'&&!confirm('按已保存配置发牌并入夜？此操作不可撤销。'))return
+  if(cmd==='private'){
+   const t=r.inbox.find(x=>!x.closed)
+   const history=r.inbox.slice(-5).flatMap(x=>x.messages.map(m=>(m.desk?'主持':'我')+' · '+m.text)).join('\n')
+   if(!t){
+    const text=prompt(history+'\n向说书人私下提问，发送后暂停推进')
+    if(text?.trim())net.send('ask',{text})
+   }else if(t.waiting==='confirm'){
+    if(confirm(history+'\n确定向全桌发布此声明？'))net.send('confirm',{id:t.id})
+    else if(confirm('撤回本次声明？'))net.send('withdraw',{id:t.id})
+   }else if(t.waiting==='player'){
+    const text=prompt(history+'\n私下回复')
+    if(text?.trim())net.send('reply',{id:t.id,text})
+    else if(confirm('结束咨询？'))net.send('withdraw',{id:t.id})
+   }else if(confirm(history+'\n正在等候回复。要撤回此次请求吗？'))net.send('withdraw',{id:t.id})
+   return
+  }
+  if(cmd==='declare'){
+   const actor=Number($('actor').value),target=Number($('target').value),kind=$('kind').value
+   if(confirm('请说书人复核 '+seat(actor)+' 对 '+seat(target)+' 的声明？'))net.send('declare',{actor,target,kind})
+   return
+  }
   if(cmd==='secret'){shown=!shown;render();return}
   if(cmd.startsWith('mode-'))return net.send('mode',{mode:cmd.slice(5)})
   if(['drunk','powers'].includes(cmd))return net.send('mode',{mode:'custom',...r.options,[cmd]:!r.options?.[cmd]})
@@ -145,7 +181,7 @@ function players(){
    return
   }
   if(['invite','revoke'].includes(cmd)){
-   if((r.invited||r.online)&&!confirm('现有说书人会断开，原链接立即失效。撤销将直接托管本夜，换发则保留待办。继续？'))return
+   if((r.invited||r.online)&&!confirm('现有说书人会断开，原链接立即失效。人工及 AI 模式将保留待办。继续？'))return
    return fetch('room',{method:'POST',body:JSON.stringify({...auth,protocol:1,step:r.step,cmd})}).then(x=>x.json()).then(data=>{
     if(data.error)return toast(data.error)
     net.sync()
@@ -180,10 +216,25 @@ function players(){
  render();net.start()
 }
 
-function publicPanel(r){
+function publicPanel(r,player=false){
  if(!['day','nominate'].includes(r.phase))return ''
  const members=r.players.map((p,i)=>p.dead?'':'<option value="'+i+'">'+seat(i)+' '+esc(p.name)+'</option>').join('')
- return '<section><h2>登记公共行动</h2><small>只记录公开声明，不判定发言真假。每人每种每天一次。</small><label>发起人<select id="actor">'+members+'</select></label><label>声明<select id="kind"><option value="question">公开质疑</option><option value="escort">声明点亮引航灯</option></select></label><label>对象<select id="target">'+members+'</select></label>'+btn('announce','预览并确认发布','full primary')+'</section>'
+ return '<section><h2>登记公共行动</h2><small>只记录公开声明，不判定发言真假。每人每种每天一次。</small><label>发起人<select id="actor">'+(player&&r.me!==r.host?'<option value="'+r.me+'">'+seat(r.me)+'</option>':members)+'</select></label><label>声明<select id="kind"><option value="question">公开质疑</option><option value="escort">声明点亮引航灯</option></select></label><label>对象<select id="target">'+members+'</select></label>'+btn(player?'declare':'announce',player?'提交主持复核':'预览并确认发布','full primary')+'</section>'
+}
+function deskTools(r){
+ const d=r.draft
+ if(d){
+  const select=(id,val,list)=>'<select id="'+id+'">'+list.map(([k,label])=>'<option value="'+k+'" '+(k===val?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select>'
+  const roles=d.roles.map((x,i)=>[i,x])
+  return '<section><h2>配席草稿 · 尚未发牌</h2>互换身份请同步修改两席。先保存再锁定或确认，重抽仅重排未锁定座位并重选假信标。'+
+   d.deck.map((k,i)=>'<div class="row">'+seat(i)+esc(r.players[i].name)+select('d'+i,k,d.deck.map(j=>roles[j]))+btn('draft-lock-'+i,d.locks.includes(i)?'解锁':'锁定')+'</div>').join('')+
+   (d.mask==null?'':'梦中身份'+select('mask',d.mask,roles))+d.bluffs.map((k,i)=>'伪装 '+(i+1)+select('b'+i,k,roles)).join('')+
+   '假信标'+select('decoy',d.decoy,r.players.map((p,i)=>[i,seat(i)+p.name]))+lines(d.warnings)+
+   '<div class="bar">'+btn('draft-edit','保存')+btn('draft-roll','重抽')+btn('draft-undo','撤销','',!d.undo)+'</div>'+btn('draft-confirm','确认已保存配置并发牌','full primary')+'</section>'
+ }
+ return (r.paused?'<p>房主已暂停</p>':'')+(r.threads||[]).map((t,k)=>'<details '+(t.closed?'':'open')+'><summary>'+seat(t.owner)+(t.closed?' · 已处理':t.waiting?' · 等待玩家':t.block?' · 阻塞中':' · 咨询')+'</summary>'+
+ t.messages.map(m=>'<p>'+(m.desk?'主持':'玩家')+' · '+esc(m.text)+'</p>').join('')+
+ (t.closed||t.waiting?'':btn('msg-ask-'+k,'追问')+(t.claim?btn('msg-repeat-'+k,'复述并请对方确认'):t.block?btn('msg-release-'+k,'解除阻塞'):'')+btn('msg-close-'+k,'回复并结束'))+'</details>').join('')
 }
 function desk(){
  document.body.className='desk';$('guide').hidden=true
@@ -191,8 +242,8 @@ function desk(){
  const session=Array.from(crypto.getRandomValues(new Uint32Array(6))).join('-')
  const ticket=new URLSearchParams(location.hash.slice(1)).get('invite')
  if(ticket)history.replaceState(null,'',location.pathname+location.search)
- let active=false,auth={},busy=false,deadline=0,signature='',job,deskStep
- app.innerHTML='<section><div class="tag">灯塔值班室　/　私密席位</div><h2>说书人控制台</h2><input id="code" placeholder="房间号" maxlength="6" value="'+esc(room)+'"><input id="key" type="password" placeholder="本机控制密钥" autocomplete="off"><div class="bar">'+btn('attach','连接并恢复','primary')+btn('drop','交还托管')+'</div></section><div id="view"></div>'
+ let state,active=false,auth={},busy=false,deadline=0,signature='',job,deskStep
+ app.innerHTML='<section><div class="tag">灯塔值班室　/　私密席位</div><h2>说书人控制台</h2><input id="code" placeholder="房间号" maxlength="6" value="'+esc(room)+'"><input id="key" type="password" placeholder="本机控制密钥" autocomplete="off"><div class="bar">'+btn('attach','连接并恢复','primary')+btn('drop','断开主持')+'</div></section><div id="view"></div>'
  if(ticket||sessionStorage.getItem('desk:'+room)){
   $('code').readOnly=true;$('key').hidden=true
   app.querySelector('[data-do=attach]').textContent=ticket?'领取邀请并主持':'恢复主持'
@@ -220,10 +271,10 @@ function desk(){
    deadline=r.deadline?Date.now()+r.deadline-r.now:0
    const sig=JSON.stringify({...r,now:0})
    if(signature===sig)return
-   signature=sig;job=r.job;deskStep=r.step
+   state=r;signature=sig;job=r.job;deskStep=r.step
    $('view').innerHTML='<h2>'+r.code+' · '+phases[r.phase]+'　'+(r.night?'第'+r.night+'轮':'')+'</h2>'+
     '<p>存活 '+r.players.filter(p=>!p.dead).length+' 人　'+(r.mask?' · 梦中身份 '+r.mask:'')+(r.bluffs?.length?' · 伪装 '+r.bluffs.join('、'):'')+(r.decoy!=null?'假信标 '+seat(r.decoy):'')+'</p>'+
-    publicPanel(r)+(job?'<section class="current"><div class="row"><b>本夜裁决</b><em id="timer"></em></div>'+
+    deskTools(r)+(!r.hosting||r.hosting==='auto'?publicPanel(r):'')+(job?'<section class="current"><div class="row"><b>本夜裁决</b><em id="timer"></em></div>'+
     job.choices.map((q,i)=>'<p>'+seat(q.i)+' · '+q.reason+' · '+esc(q.label)+'　基准 '+esc(q.truth)+'</p><select id="q'+i+'">'+q.options.map(x=>'<option '+(x===q.auto?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select><small>托管建议 '+esc(q.auto)+' · '+q.basis+'</small>').join('')+
     lines(job.fixed.map(x=>seat(x.i)+' '+x.label+' · '+x.given+'（锁定）'))+'<input id="why" placeholder="裁决理由（仅主持可见）" maxlength="160">'+btn('judge','提交本夜裁决','full primary')+'</section>':'')+
     '<div class="grid">'+r.players.map((p,i)=>'<div class="card"><b>'+seat(i)+' '+esc(p.name)+'</b><p>'+esc(p.role||'等待开局')+(p.state.drunk?' · 醉酒':'')+(p.state.poisoned?' · 中毒':'')+(p.used?' · 已用':'')+' · '+(p.dead?'出局':'在场')+'</p><small>'+(p.action?'选择 '+(names(p.action)||'确认'):'')+'</small></div>').join('')+'</div><h2>航行日志</h2>'+lines(r.log)+
@@ -238,16 +289,29 @@ function desk(){
    auth={code:$('code').value.trim(),grant:auth.grant||(!ticket?sessionStorage.getItem('desk:'+room):null),key:$('key').value.trim()||auth.key}
    signature='';call(cmd)
   }
+  if(cmd?.startsWith('draft-')&&active){
+   const [,op,k]=cmd.split('-'),d=state.draft
+   if(op==='confirm'&&!confirm('已核对保存的身份、假信标与伪装，立即发牌？'))return
+   const val=id=>Number($(id).value)
+   const data=op==='edit'?{deck:d.deck.map((_,i)=>val('d'+i)),mask:d.mask==null?null:val('mask'),bluffs:d.bluffs.map((_,i)=>val('b'+i)),decoy:val('decoy')}:{i:Number(k)}
+   return call('setup',{step:deskStep,op,...data})
+  }
+  if(cmd?.startsWith('msg-')&&active){
+   const [,op,k]=cmd.split('-'),t=state.threads[k]
+   const text=['ask','close'].includes(op)?prompt('仅发给'+seat(t.owner)+'，请勿泄露其他人的身份'):''
+   if(text==null)return
+   return call('respond',{id:t.id,index:t.messages.length,op,text})
+  }
   if(cmd==='announce'&&active){
    const actor=Number($('actor').value),target=Number($('target').value),kind=$('kind').value
    if(actor===target)return toast('请选择不同座位')
    if(confirm('全员可见 · '+seat(actor)+(kind==='escort'?'声明为'+seat(target)+'点亮引航灯':'公开质疑'+seat(target))))call(cmd,{actor,target,kind,step:deskStep})
   }
   if(cmd==='drop'&&active)call(cmd)
-  if(cmd==='judge'&&job)call(cmd,{id:job.id,values:job.choices.map((_,i)=>$('q'+i).value),reason:$('why').value})
+  if(cmd==='judge'&&job&&confirm('核对本夜结果并发给对应座位？'))call(cmd,{id:job.id,values:job.choices.map((_,i)=>$('q'+i).value),reason:$('why').value})
  }
  setInterval(()=>{if(active)call('read')},2500)
- setInterval(()=>{if($('timer'))$('timer').textContent=Math.max(0,Math.ceil((deadline-Date.now())/1000))+' 秒'},250)
+ setInterval(()=>{if($('timer'))$('timer').textContent=!deadline?'等待确认':Math.max(0,Math.ceil((deadline-Date.now())/1000))+' 秒'},250)
  $('sync').onclick=()=>active&&call('read')
 }
 if(params.has('desk'))desk();else players()

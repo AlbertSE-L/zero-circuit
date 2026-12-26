@@ -27,6 +27,7 @@ const wait=(p,s)=>p.getByText(s,{exact:false}).first().waitFor()
   }
   console.log('8 seats',code)
   const d=await browser.newPage({hasTouch:true})
+  d.on('dialog',dialog=>dialog.accept())
   d.setDefaultTimeout(20000)
   await d.goto(url+'?desk&room='+code)
   await d.fill('#key',key);await tap(d,'attach');await wait(d,'已连接')
