@@ -1,4 +1,4 @@
-import {clear,legalInfo} from './registration.mjs'
+import {clear,legalInfo,registered} from './registration.mjs'
 import {randomUUID} from 'node:crypto'
 import {roles,tips,group} from './tb-data.mjs'
 import {draft,sample,validate} from './tb-setup.mjs'
@@ -29,6 +29,7 @@ function finish(r){
  return r.phase==='done'
 }
 function inherit(r,j){
+ r.queue=r.queue.filter(x=>x!==j)
  r.players[j].role=21
  r.players[j].lateAlly=null
  tell(r,j,'你现在是小恶魔')
@@ -100,6 +101,7 @@ function information(r,i,k,a){
 }
 function advance(r){
  r.turn=null
+ if(by(r,21)==null)return finish(r)
  while(r.queue.length){
   const i=r.queue.shift(),p=r.players[i],k=mask(p)
   if(p.dead&&k!==8||k===6&&r.executed==null)continue
@@ -132,7 +134,8 @@ function attack(r,i,x){
   return review(r,i,'镇长夜袭 · 选择死亡者',seat(x),options,'mayor')
  }
  const heirs=live(r).filter(j=>group(r.players[j].role)===2)
- if(x===i&&heirs.length&&!(live(r).length>=5&&heirs.some(j=>r.players[j].role===20&&active(r,j))))
+ if(x===i&&heirs.length===1)return kill(r,x,'夜袭',heirs[0])
+ if(x===i&&heirs.length>1&&!(live(r).length>=5&&heirs.some(j=>r.players[j].role===20&&active(r,j))))
   return review(r,i,'小恶魔自刀 · 选择继任者',seat(heirs[0]),heirs.map(seat),'heir')
  kill(r,x,'夜袭')
 }
@@ -177,7 +180,7 @@ export function announce(r,{actor,target,kind,step}){
  const valid=p.role===10&&active(r,actor)&&!p.used
  if(p.role===10)p.used=true
  r.step=randomUUID()
- if(valid&&q.role===15&&active(r,target))return review(r,actor,'陌客是否被视为恶魔','否',['否','是'],'shot',{target,phase:r.phase})
+ if(valid&&q.role!==21&&registered(q,r.night).includes(21))return review(r,actor,'陌客是否被视为恶魔','否',['否','是'],'shot',{target,phase:r.phase})
  shot(r,actor,target,valid&&q.role===21)
 }
 export function settle(r,values,reason){
@@ -240,7 +243,7 @@ export function move(r,i,b){
    v.used=true
    if(active(r,j)){
     if(group(ps[i].role)===0)return virgin(r,i)
-    if(ps[i].role===18&&active(r,i))review(r,i,'间谍是否视为镇民触发贞洁者','否',['否','是'],'virgin')
+    if(registered(ps[i],r.night).some(t=>group(t)===0))review(r,i,'间谍是否视为镇民触发贞洁者','否',['否','是'],'virgin')
    }
   }
   return

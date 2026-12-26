@@ -25,7 +25,7 @@ test('Ravenkeeper wakes on night death; self kill transfers to minion',()=>{
  act(r,1);day(r);act(r,1);act(r,1);act(r,0)
  assert(view(r,0).task);act(r,4);assert.match(r.players[0].mail[0],/小恶魔/)
  day(r);act(r,1);act(r,1);act(r,4)
- settle(r,['4号'],'传位');assert.equal(r.players[3].role,21)
+ assert(!r.job);assert.equal(r.players[3].role,21)
 })
 test('grimoire private and temporary',()=>{
  const r=game([11,10,9,18,21])
