@@ -55,3 +55,20 @@ test('5–15 seat randomized nights complete and survive serialization',()=>{
   assert.equal(r.phase,'day')
  }
 })
+
+test('healthy first night clue cannot point at two false seats',()=>{
+ const r=game([0,11,9,17,21]);act(r,1)
+ const q=r.job.choices[0]
+ assert(q.options.length>0)
+ for(const v of q.options)assert(v.includes('2号')&&v.endsWith('士兵')||v.includes('3号')&&v.endsWith('贞洁者'))
+})
+test('Mayor and Saint resolve before another night',()=>{
+ const r=game([12,11,9,17,21]);act(r,1)
+ r.players[1].dead=r.players[2].dead=true
+ day(r);assert.match(r.winner,/镇长/)
+ const s=game([12,11,9,17,21]);act(s,1)
+ s.players[2].role=16
+ send(s,0,'vote');send(s,0,'nominate',{j:2})
+ while(s.ballot)send(s,s.ballot.order[0],'cast',{yes:true})
+ send(s,0,'endDay');assert.match(s.winner,/圣徒/)
+})

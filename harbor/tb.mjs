@@ -29,6 +29,7 @@ function finish(r){
 }
 function inherit(r,j){
  r.players[j].role=21
+ r.players[j].lateAlly=null
  tell(r,j,'你现在是小恶魔')
 }
 function kill(r,i,cause,heir){
@@ -50,7 +51,7 @@ function kill(r,i,cause,heir){
  }
 }
 function night(r){
- r.night++;r.deaths=[];r.guard=null;r.master=null;r.ballot=null;r.ballots=[]
+ r.night++;r.spyBook=null;r.deaths=[];r.guard=null;r.master=null;r.ballot=null;r.ballots=[]
  r.players.forEach(p=>{p.action=null;p.poisonedOn=null})
  const order=r.night===1?[17,0,1,2,3,4,5,13,18]:[17,7,21,4,5,6,13,18]
  r.queue=order.flatMap(k=>live(r).filter(i=>mask(r.players[i])===k))
@@ -62,7 +63,8 @@ export function configure(r,b){
  if(b.op==='confirm'){
   validate(d,n)
   Object.assign(r,{bluffs:d.bluffs,mask:d.mask,decoy:d.decoy,draft:null,undoDraft:null,night:0,log:[],audit:[],executed:null,events:[]})
-  r.players.forEach((p,i)=>Object.assign(p,{role:d.deck[i],mask:d.deck[i]===14?d.mask:null,used:false,dead:false,spent:false,mail:[]}))
+  r.players.forEach((p,i)=>Object.assign(p,{lateAlly:null,role:d.deck[i],mask:d.deck[i]===14?d.mask:null,used:false,dead:false,spent:false,mail:[]}))
+  for(const [i,p] of r.players.entries())if(n>=7&&p.role>=17)p.lateAlly=ids(r).filter(j=>j!==i&&r.players[j].role>=17).map(j=>seat(j)+(p.role!==21&&r.players[j].role===21?'（恶魔）':'')).join('、')
   night(r);return
  }
  if(b.op==='undo'){
@@ -114,7 +116,12 @@ function information(r,i,k,a){
   const target=k===6?r.executed:a[0]
   label+=' '+seat(target);truth=roles[ps[target].role];options=roles
  }else return
- if(!healthy(r,i)||k<3||ps.some(p=>[15,18].includes(p.role)&&p.poisonedOn!==r.night))review(r,i,label,truth,options)
+ const affected=!healthy(r,i)
+ const flexible=ps.some(p=>[15,18].includes(p.role)&&p.poisonedOn!==r.night)
+ if(!affected&&!flexible&&k<3){
+  options=options.filter(text=>text==='没有此类角色'?truth===text:all.some(x=>group(ps[x].role)===k&&text.endsWith(' '+roles[ps[x].role])&&text.split(' ')[0].split('、').includes(seat(x))))
+ }
+ if(affected||k<3||flexible)review(r,i,label,truth,options)
  else tell(r,i,label+' · '+truth)
 }
 function advance(r){
@@ -123,6 +130,13 @@ function advance(r){
   const i=r.queue.shift(),p=r.players[i],k=mask(p)
   if(p.dead&&k!==8||k===6&&r.executed==null)continue
   if([17,7,21,5,8,13,18].includes(k)){
+   if(k===18&&!active(r,i)){
+    const fake=draft(r.players.length)
+    const j=fake.deck.indexOf(18)
+    if(j>=0)[fake.deck[i],fake.deck[j]]=[18,fake.deck[i]]
+    else fake.deck[i]=18
+    r.spyBook=fake.deck.map((role,x)=>seat(x)+' '+roles[role]+(r.players[x].dead?' 已死亡':'')).concat('伪装 '+fake.bluffs.map(x=>roles[x]).join('、'))
+   }
    r.turn=i;phase(r,'night');return
   }
   information(r,i,k)
@@ -216,10 +230,10 @@ export function settle(r,values,reason){
 }
 function reset(r){
  for(const p of r.players){
-  for(const k of ['role','mask','poisonedOn','used','action'])delete p[k]
+  for(const k of ['role','mask','poisonedOn','used','action','lateAlly'])delete p[k]
   Object.assign(p,{dead:false,spent:false,mail:[],prepared:false})
  }
- for(const k of ['draft','undoDraft','bluffs','decoy','mask','queue','master','guard','turn','job','deadline','winner','ballot','executed','deaths','setupAt'])delete r[k]
+ for(const k of ['spyBook','draft','undoDraft','bluffs','decoy','mask','queue','master','guard','turn','job','deadline','winner','ballot','executed','deaths','setupAt'])delete r[k]
  Object.assign(r,{log:[],ballots:[],audit:[],threads:[],events:[],night:0,paused:false,delay:0,swap:null})
  phase(r,'lobby')
 }
@@ -279,9 +293,9 @@ export function view(r,i){
  const taskNow=task(r,i),night=['night','review'].includes(r.phase)
  const players=r.players.map((q,j)=>({name:q.name,dead:!!q.dead&&!(night&&r.deaths?.includes(j)),spent:!!q.spent,role:done?roles[q.role]:undefined}))
  const identity=k==null?null:{name:roles[k],tip:tips[k],side:evil?'邪恶':'善良',
-  ally:evil&&players.length>=7?ids(r).filter(j=>j!==i&&r.players[j].role>=17).map(seat).join('、'):null,
+  ally:p.lateAlly,
   bluffs:p.role===21?r.bluffs.map(x=>roles[x]):undefined}
- const grimoire=taskNow&&k===18&&active(r,i)?r.players.map((q,j)=>seat(j)+' '+roles[q.role]+(q.dead?' 已死亡':'')+(q.role===14?' 梦中'+roles[q.mask]:'')+(q.poisonedOn===r.night?' 中毒':'')+(r.decoy===j?' 干扰项':'')+(q.used?' 已用':'')).concat('伪装 '+r.bluffs.map(x=>roles[x]).join('、')):undefined
+ const grimoire=taskNow&&k===18&&!active(r,i)?r.spyBook:taskNow&&k===18&&active(r,i)?r.players.map((q,j)=>seat(j)+' '+roles[q.role]+(q.dead?' 已死亡':'')+(q.role===14?' 梦中'+roles[q.mask]:'')+(q.poisonedOn===r.night?' 中毒':'')+(r.decoy===j?' 干扰项':'')+(q.used?' 已用':'')).concat('伪装 '+r.bluffs.map(x=>roles[x]).join('、')):undefined
  return {...readiness(r),...visible(r,i),host,me:i,players,identity,task:taskNow,grimoire,mail:p.mail,
   code:r.code,step:r.step,v:r.v,phase:r.phase,night:r.night,hosting:r.hosting,swap:r.swap,
   ballot:r.ballot,ballots:r.ballots||[],threshold:Math.ceil(players.filter(p=>!p.dead).length/2),
