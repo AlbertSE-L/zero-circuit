@@ -1,0 +1,6 @@
+body{background:#102335;color:#fff;font:16px/1.6 system-ui;margin:0}
+main{max-width:30rem;margin:auto;padding:24px 16px;overflow-wrap:anywhere}
+header{font-size:1.3rem;font-weight:bold}small{color:#86eed3}
+button,input,a{display:block;box-sizing:border-box;width:100%;padding:12px;margin:8px 0;border:0;border-radius:12px;font:inherit;min-height:48px}
+button{background:#88e6d2;color:#112838;font-weight:bold}button:disabled{opacity:.55}
+output{color:#ffc885}a{color:#b9def3;text-align:center}

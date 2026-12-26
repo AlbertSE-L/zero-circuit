@@ -6,16 +6,16 @@ import {randomInt,randomUUID} from 'node:crypto'
 import {existsSync,readFileSync,readdirSync,mkdirSync,writeFileSync,renameSync,unlinkSync} from 'node:fs'
 import {policy,watchRooms} from '../limits.mjs'
 import {record} from '../analytics.mjs'
-export function roomsHandler(dataDir,sweeps,allow,{game,root,check,move,view,offline,count,limit,initPlayer,initialize,extension,store}){
+export function roomsHandler(dataDir,sweeps,allow,{game,root,check,move,view,offline,count,limit,initPlayer,initialize,extension,store,ruleVersion}){
  const dir=new URL(game+'/',dataDir),rooms=new Map()
  mkdirSync(dir,{recursive:true})
  for(const f of readdirSync(dir))if(/^\d{6}\.json$/.test(f)){
-  try{const r=JSON.parse(readFileSync(new URL(f,dir)));if(r.code+'.json'===f)rooms.set(r.code,stamp(r,game))}catch{console.warn('房间存档无法读取',f)}
+  try{const r=JSON.parse(readFileSync(new URL(f,dir)));if(r.code+'.json'===f)rooms.set(r.code,stamp(r,game,ruleVersion))}catch{console.warn('房间存档无法读取',f)}
  }
  watchRooms(rooms,dir,sweeps)
  const backup=game==='harbor'?snapshots(store,rooms,dir):null
  function save(r){
-   stamp(r,game)
+   stamp(r,game,ruleVersion)
    const dest=new URL(r.code+'.json',dir),tmp=new URL(r.code+'.tmp',dir)
    r.v++;r.updated=Math.max(Date.now(),(r.updated||0)+1)
    writeFileSync(tmp,JSON.stringify(r),{mode:0o600});renameSync(tmp,dest);rooms.set(r.code,r);backup?.mark(r)

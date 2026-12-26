@@ -1,5 +1,11 @@
 # 零点回路 · Zero Circuit
 
+## 平台开发入口
+
+- [开发规范](AGENTS.md) · [决策记录](docs/decisions.md) · [架构审计](docs/architecture.md)
+- [多人验收](docs/multiplayer-checklist.md) · [模拟与回放](docs/lab.md)
+- [接入模板](docs/game-integration.md) · [版本和发布](docs/deployment.md) · [变更记录](CHANGELOG.md)
+
 ## 白蔷薇公网入口
 
 `/rose/` 使用独立的白蔷薇房间引擎，主题为月夜白蔷薇。源码及上游来源见 `rose-app/UPSTREAM.md`。生产构建关闭单机热座；每个浏览器只收到其席位有权查看的信息。第三方扩充技能明确标为待核验。
@@ -60,7 +66,7 @@ Render沿用 `node --check server.mjs` 构建与现有 `node server.mjs` 启动�
 
 ## 验证
 
-`node --test`：六组测试覆盖普通/琥珀配对、红线、容错、技能、提示、自检、胜负、2–5 人三关发牌、玩家隐私、接口权限、重复操作版本冲突、失败操作回滚、磁盘恢复。
+`node --test test/game.test.mjs` 的专项测试覆盖普通/琥珀配对、红线、容错、技能、提示、自检、胜负、2–5 人三关发牌、玩家隐私、接口权限、重复操作版本冲突、失败操作回滚、磁盘恢复。
 
 本机启动无需访问互联网。测试使用 Node 内置工具，接口测试需要允许本机监听和回环连接。
 
@@ -73,7 +79,7 @@ Render沿用 `node --check server.mjs` 构建与现有 `node server.mjs` 启动�
 
 帮派房主可以中止整场比赛，保留座位和初始修正返回准备区。从帮派返回大厅会停用当前标签的自动入座，原座位仍可手动恢复。零点回路与帮派均协调轮询和写入，避免提交与读取相互抢占；零点回路继续保留回合版本冲突保护。阿瓦隆与帮派的请求编号兼容手机通过 HTTP 局域网地址访问。
 
-`npm test` 覆盖三个游戏的规则和接口，以及阿瓦隆、帮派的并发和前端轮询回归；白蔷薇使用 `npm --prefix rose-app test` 和 `npm --prefix rose-app run typecheck`。
+`npm test` 覆盖平台及内置游戏的规则和接口，以及阿瓦隆、帮派的并发和前端轮询回归；白蔷薇使用 `npm --prefix rose-app test` 和 `npm --prefix rose-app run typecheck`。
 
 ## 房间资源与多人验收
 
