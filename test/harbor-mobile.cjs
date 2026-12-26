@@ -77,7 +77,7 @@ const wait=(p,s)=>p.getByText(s,{exact:false}).first().waitFor()
    await tap(host,'endDay')
    if(n<4)await wait(host,'第 '+(n+1)+' 轮')
   }
-  await Promise.all(pages.map(p=>wait(p,'明方 · 熄灯人')))
+  await Promise.all(pages.map(p=>wait(p,'明方 · 小恶魔·熄灯人')))
   const r=JSON.parse(fs.readFileSync('.data/harbor/'+code+'.json'))
   assert.equal(r.audit.length,4)
   assert.deepEqual(r.audit.map(a=>a.reason==='自动托管'),[false,true,true,false])

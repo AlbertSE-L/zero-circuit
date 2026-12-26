@@ -8,7 +8,7 @@ import {randomBytes,createHash} from 'node:crypto'
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
  const root=import.meta.url
- const offline=offlineRoutes('/harbor/',new URL('./',root),['index.html','app.js','style.css','connection.js'],[])
+ const offline=offlineRoutes('/harbor/',new URL('./',root),['index.html','app.js','names.mjs','style.css','connection.js'],[])
  let timer
  function extension({rooms,save,dir,backup}){
   let retry=0,cleanup=0
@@ -95,6 +95,13 @@ export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
   }
   return {tick,desk,invite}
  }
- const handle=roomsHandler(dataDir,sweeps,allow,{game:'harbor',store,root,offline,check,move,view,limit:r=>r.fixed?8:15,initPlayer:()=>({dead:false,mail:[],action:null}),extension})
+ const route=roomsHandler(dataDir,sweeps,allow,{game:'harbor',store,root,offline,check,move,view,limit:r=>r.fixed?8:15,initPlayer:()=>({dead:false,mail:[],action:null}),extension})
+ function handle(req,res,path){
+  if(req.method==='GET'&&path==='/harbor/names.mjs'){
+   res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-cache'})
+   res.end(readFileSync(new URL('names.mjs',root)));return
+  }
+  return route(req,res,path)
+ }
  return {handle,close:()=>clearInterval(timer)}
 }
