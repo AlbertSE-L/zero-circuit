@@ -1,14 +1,15 @@
 import {blocked,respond,monitor} from './dialogue.mjs'
-import {announce,status} from './events.mjs'
+import {engine,initialize,playerView} from './engines.mjs'
+import {edition} from './editions.mjs'
 import {configuredArchive} from './archive.mjs'
 import {roomsHandler} from '../shared/rooms.mjs'
 import {offlineRoutes} from '../shared/offline.mjs'
-import {check,move,view,roles,settle,configure} from './rules.mjs'
+import {check} from './rules.mjs'
 import {randomBytes,createHash} from 'node:crypto'
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
  const root=import.meta.url
- const offline=offlineRoutes('/harbor/',new URL('./',root),['index.html','app.js','names.mjs','style.css','connection.js'],[])
+ const offline=offlineRoutes('/harbor/',new URL('./',root),['index.html','app.js','editions.mjs','names.mjs','style.css','connection.js'],[])
  let timer
  function extension({rooms,save,dir,backup}){
   let retry=0,cleanup=0
@@ -29,7 +30,7 @@ export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
     r.online=false;r.disconnected=true;leases.delete(code)
     if(r.job&&r.deadline!=null&&!due&&!r.job.grace){r.deadline=Math.max(r.deadline,now+120000);r.job.grace=true}
    }
-   if(due)settle(r,null,null,now)
+   if(due)engine(r).settle(r,null,null,now)
    save(r)
    backup.flush(code).catch(()=>{})
   }
@@ -52,7 +53,7 @@ export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
    r.disconnected=!!ticket&&!!(original.online||original.disconnected||original.job)
    if(!blocked(r)&&r.job&&r.deadline!=null){
     if(ticket)r.deadline=Math.max(r.deadline,Date.now()+120000)
-    else settle(r,null,null)
+    else engine(r).settle(r,null,null)
    }
    save(r)
    return {ticket}
@@ -62,6 +63,7 @@ export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
    tick(b.code)
    const r=structuredClone(rooms.get(b.code))
    check(r,'房间不存在')
+   const {roles,status,configure,announce}=engine(r)
    const claiming=b.cmd==='claim'
    if(claiming){
     check(r.invite&&r.invite===hash(b.ticket)&&r.expires>Date.now(),'邀请已领取、撤销或过期')
@@ -80,26 +82,26 @@ export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
     check(old?.id===b.session,'连接失效，请重新接管')
     if(b.cmd==='drop'){
      leases.delete(b.code);r.online=false;r.disconnected=false
-     if(!blocked(r)&&r.job&&r.deadline!=null)settle(r,null,null)
+     if(!blocked(r)&&r.job&&r.deadline!=null)engine(r).settle(r,null,null)
      save(r);return {closed:true}
     }
     if(b.cmd==='respond'){respond(r,b);save(r)}else if(b.cmd==='setup'){configure(r,b);save(r)}else if(b.cmd==='announce'){check(!blocked(r)&&!['human','ai'].includes(r.hosting),'请由玩家发起');announce(r,b);save(r)}else if(b.cmd==='judge'){
      check(r.job&&r.job.id===b.id,'过期裁决，已拒绝')
-     settle(r,b.values,b.reason);save(r)
+     engine(r).settle(r,b.values,b.reason);save(r)
     }else check(b.cmd==='read')
    }
    leases.set(b.code,{id:b.session,until:Date.now()+15000})
    const {phase,night,log,audit,job,deadline,decoy,code,requested}=r
-   return {threads:r.threads||[],paused:r.paused,hosting:r.hosting,draft:r.draft?{...r.draft,roles,undo:!!r.undoDraft}:null,step:r.step,events:r.events||[],mask:roles[r.mask],bluffs:r.bluffs?.map(k=>roles[k]),phase,night,log,audit,job,deadline,decoy,code,requested,now:Date.now(),
+   return {edition:edition(r.edition).id,threads:r.threads||[],paused:r.paused,hosting:r.hosting,draft:r.draft?{...r.draft,roles,undo:!!r.undoDraft}:null,step:r.step,events:r.events||[],mask:roles[r.mask],bluffs:r.bluffs?.map(k=>roles[k]),phase,night,log,audit,job,deadline,decoy,code,requested,now:Date.now(),
     players:r.players.map(p=>({state:status(p,night),used:!!p.used,name:p.name,role:roles[p.role],dead:p.dead,action:p.action,mail:p.mail}))}
   }
   return {tick,desk,invite}
  }
- const route=roomsHandler(dataDir,sweeps,allow,{game:'harbor',store,root,offline,check,move,view,limit:r=>r.fixed?8:15,initPlayer:()=>({dead:false,mail:[],action:null}),extension})
+ const route=roomsHandler(dataDir,sweeps,allow,{game:'harbor',store,root,offline,check,initialize,move:(r,i,b)=>engine(r).move(r,i,b),view:playerView,limit:r=>engine(r).limit(r),initPlayer:()=>({dead:false,mail:[],action:null}),extension})
  function handle(req,res,path){
-  if(req.method==='GET'&&path==='/harbor/names.mjs'){
+  if(req.method==='GET'&&['/harbor/names.mjs','/harbor/editions.mjs'].includes(path)){
    res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-cache'})
-   res.end(readFileSync(new URL('names.mjs',root)));return
+   res.end(readFileSync(new URL(path.slice(8),root)));return
   }
   return route(req,res,path)
  }

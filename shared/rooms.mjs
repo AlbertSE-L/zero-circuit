@@ -5,7 +5,7 @@ import {randomInt,randomUUID} from 'node:crypto'
 import {readFileSync,readdirSync,mkdirSync,writeFileSync,renameSync,unlinkSync} from 'node:fs'
 import {policy,watchRooms} from '../limits.mjs'
 import {record} from '../analytics.mjs'
-export function roomsHandler(dataDir,sweeps,allow,{game,root,check,move,view,offline,count,limit,initPlayer,extension,store}){
+export function roomsHandler(dataDir,sweeps,allow,{game,root,check,move,view,offline,count,limit,initPlayer,initialize,extension,store}){
  const dir=new URL(game+'/',dataDir),rooms=new Map()
  mkdirSync(dir,{recursive:true})
  for(const f of readdirSync(dir))if(/^\d{6}\.json$/.test(f)){
@@ -62,6 +62,7 @@ export function roomsHandler(dataDir,sweeps,allow,{game,root,check,move,view,off
     let code
     do{code=String(randomInt(100000,1000000))}while(rooms.has(code))
     r={code,players:[],phase:'lobby',v:0}
+    initialize?.(r,b)
    }else{
     const original=rooms.get(b.code)
     if(!original)return json({error:'房间不存在或已过期'},404)

@@ -1,3 +1,4 @@
+import {editions,edition,defaultEdition} from './editions.mjs'
 import {aliases,catalog,display,describe} from './names.mjs'
 import {transport} from './connection.js'
 const $=id=>document.getElementById(id),app=$('app'),manage=$('manage')
@@ -46,6 +47,17 @@ function configuration(r,host){
  const toggles=mode==='custom'?['drunk','powers'].map((k,i)=>btn(k,['醉酒','额外保护'][i]+(o[k]?' · 开':' · 关'),o[k]?'primary':'')).join(''):''
  return (host?'<div class="bar modes">'+controls+toggles+'</div>':'')+'<p>'+modes[mode]+' · '+({tide:'按人数配置岗位',classic:'固定八席',calm:'随机岗位，无醉酒',storm:'醉酒，七人起增加双保护',custom:(o.drunk?'有':'无')+'醉酒 · '+(o.powers?'有':'无')+'额外保护'})[mode]+'</p>'+lines([r.issue,...(r.warnings||[])].filter(Boolean))
 }
+function editionPicker(){
+ return '<div class="editionPicker"><label>选择版型<select id="edition">'+editions.map(x=>'<option value="'+x.id+'">'+esc(x.title)+(x.active?'':' · 待接入')+'</option>').join('')+'</select></label><div id="editionHint"></div></div>'
+}
+function selectEdition(){
+ const x=edition($('edition').value)
+ $('editionHint').innerHTML='<small>'+esc(x.description)+'</small>'+(x.links||[]).map(([label,url])=>'<a target="_blank" rel="noopener noreferrer" href="'+url+'">'+label+' ↗</a>').join('')
+ const create=app.querySelector('[data-do=create]')
+ create.disabled=!x.active
+ create.textContent=x.active?'创建房间':'标准版暂未开放'
+ $('guide').hidden=x.id!==defaultEdition
+}
 function players(){
  let auth=JSON.parse(localStorage.getItem('harbor-seat')||'null'),r,picks=[],shown=false
  if(!room||room!==auth?.code)auth=null
@@ -85,9 +97,11 @@ function players(){
   const opened=[...document.querySelectorAll('details[open]')].map(x=>x.id)
   manage.innerHTML=''
   if(!r){
-   app.innerHTML=auth?'<section>恢复座位中…</section>':'<section class="entry">'+art+'<div><div class="tag">BETA　/　05–15</div><h1>暮港信标</h1><p>一群守夜人。谁在传递假信号？</p></div><input id="name" placeholder="你的昵称" maxlength="16">'+btn('create','创建房间','primary')+'<div class="row"><input placeholder="六位房间号" id="code" inputmode="numeric" maxlength="6" value="'+esc(room)+'">'+btn('join','加入房间')+'</div></section>'
+   app.innerHTML=auth?'<section>恢复座位中…</section>':'<section class="entry">'+art+'<div><div class="tag">BETA　/　05–15</div><h1>暮港信标</h1><p>一群守夜人。谁在传递假信号？</p></div>'+editionPicker()+'<input id="name" placeholder="你的昵称" maxlength="16">'+btn('create','创建房间','primary')+'<div class="row"><input placeholder="六位房间号" id="code" inputmode="numeric" maxlength="6" value="'+esc(room)+'">'+btn('join','加入房间')+'</div></section>'
+   if($('edition')){$('edition').onchange=selectEdition;selectEdition()}
    return
   }
+  $('guide').hidden=edition(r.edition).id!==defaultEdition
   const {players:ps,phase,me,identity:id,waiting}=r,task=phase==='night'&&!shown?null:r.task,host=me===r.host,lobby=phase==='lobby',done=phase==='done'
   const invite='<div class="row"><span class="tag">房间 '+r.code+'</span>'+btn('share','邀请好友')+'</div>'
   const min=r.fixed?8:5,max=r.fixed?8:15
@@ -145,7 +159,7 @@ function players(){
   const status=host&&!done?'<section id="deskStatus"><div class="row"><b id="deskState" role="status"></b><em id="remaining"></em></div>'+
    (r.review?'<div class="bar">'+(r.review.deadline==null?'':btn('extend','再等 60 秒'))+btn('fallback','本夜立即托管')+'</div>':'')+
    (r.disconnected||r.review?btn('invite','复制恢复链接及提示词','full'):'')+'</section>':''
-  app.innerHTML=status+out
+  app.innerHTML='<div class="tag">'+esc(edition(r.edition).title)+'</div>'+status+out
   refreshDesk()
   manage.innerHTML=(host?'<section><b>说书人 · 不占座</b><p class="muted">只交给一位可信主持。领取后可查看全局，重开仍有效。</p><div class="bar">'+btn('invite',r.invited?'换发并复制邀请':'复制说书人邀请')+(r.invited?btn('revoke','撤销','danger'):'')+'</div></section>':'')+
    '<details id="admin"><summary>房间 '+r.code+' · 座位管理</summary>'+(lobby?'':invite)+(host&&!lobby?'<div class="bar">'+btn('stop','终止回房','danger')+'</div>':'')+
@@ -156,7 +170,7 @@ function players(){
   const cmd=e.target.closest('[data-do]')?.dataset.do
   if(!cmd)return
   if(cmd==='join'&&JSON.parse(localStorage.getItem('harbor-seat')||'null')?.code===$('code').value.trim())return location.assign('?room='+$('code').value.trim())
-  if(['create','join'].includes(cmd))return net.send(cmd,{name:$('name').value.trim(),code:$('code').value.trim()})
+  if(['create','join'].includes(cmd))return net.send(cmd,{edition:cmd==='create'?$('edition').value:undefined,name:$('name').value.trim(),code:$('code').value.trim()})
   if(cmd.startsWith('host-'))return net.send('hosting',{hosting:cmd.slice(5)})
   if(cmd==='autoDeal'&&!confirm('跳过主持审核，按当前已保存的配置发牌并入夜？此操作不可撤销。'))return
   if(cmd==='private'){
@@ -280,7 +294,7 @@ function desk(){
    if(signature===sig)return
    if(cmd==='read'&&r.draft&&state?.draft&&state.step===r.step&&state.paused===r.paused)return
    state=r;signature=sig;job=r.job;deskStep=r.step
-   $('view').innerHTML='<h2>'+r.code+' · '+phases[r.phase]+'　'+(r.night?'第'+r.night+'轮':'')+'</h2>'+
+   $('view').innerHTML='<div class="tag">'+esc(edition(r.edition).title)+'</div><h2>'+r.code+' · '+phases[r.phase]+'　'+(r.night?'第'+r.night+'轮':'')+'</h2>'+
     '<p>存活 '+r.players.filter(p=>!p.dead).length+' 人　'+(r.mask?' · 梦中身份 '+display(r.mask):'')+(r.bluffs?.length?' · 伪装 '+r.bluffs.map(display).join('、'):'')+(r.decoy!=null?'假信标 '+seat(r.decoy):'')+'</p>'+
     deskTools(r)+(!r.hosting||r.hosting==='auto'?publicPanel(r):'')+(job?'<section class="current"><div class="row"><b>本夜裁决</b><em id="timer"></em></div>'+
     job.choices.map((q,i)=>'<p>'+seat(q.i)+' '+display(r.players[q.i].role)+' · '+q.reason+' · '+esc(describe(q.label))+'　基准 '+esc(describe(q.truth))+'</p><select id="q'+i+'">'+q.options.map(x=>'<option value="'+esc(x)+'" '+(x===q.auto?'selected':'')+'>'+esc(describe(x))+'</option>').join('')+'</select><small>托管建议 '+esc(describe(q.auto))+' · '+q.basis+'</small>').join('')+
