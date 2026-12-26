@@ -1,3 +1,4 @@
+import {stamp} from '../shared/version.mjs'
 import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto'
 import {readFileSync,writeFileSync,renameSync,unlinkSync,existsSync} from 'node:fs'
 
@@ -65,6 +66,7 @@ export function snapshots(store,rooms,dir){
   if(store){
    const saved=await store.load()
    for(const r of saved){
+    stamp(r,'harbor')
     const local=rooms.get(r.code)
     if(local&&(local.updated>r.updated||local.updated===r.updated&&local.v>=r.v))continue
     const tmp=new URL(r.code+'.tmp',dir)

@@ -1,3 +1,4 @@
+import {stamp,release} from './shared/version.mjs'
 import {lobby} from './shared/lobby.mjs'
 import {exchange} from './shared/swap.mjs'
 import {harborHandler} from './harbor/handler.mjs'
@@ -37,14 +38,15 @@ export function createServer({dataDir=new URL('./.data/',base),allow=makeLimiter
   const handleGang=createGangHandler(dataDir,sweeps,allow);
   mkdirSync(dataDir,{recursive:true});const rooms=new Map();
   for(const file of readdirSync(dataDir))if(/^\d{6}\.json$/.test(file)) {
-    try{const room=JSON.parse(readFileSync(new URL(file,dataDir),'utf8'));if(room.schema===1&&room.code+'.json'===file)rooms.set(room.code,room);}catch{console.warn('跳过无法读取的房间文件：'+file);}
+    try{const room=JSON.parse(readFileSync(new URL(file,dataDir),'utf8'));if(room.schema===1&&room.code+'.json'===file)rooms.set(room.code,stamp(room,'circuit'));}catch{console.warn('跳过无法读取的房间文件：'+file);}
   }
   watchRooms(rooms,dataDir,sweeps);
-  const persist=r=>{r.updated=Date.now();const tmp=new URL(r.code+'.tmp',dataDir),dest=new URL(r.code+'.json',dataDir);writeFileSync(tmp,JSON.stringify(r),{mode:0o600});renameSync(tmp,dest);rooms.set(r.code,r);};
+  const persist=r=>{stamp(r,'circuit');r.updated=Date.now();const tmp=new URL(r.code+'.tmp',dataDir),dest=new URL(r.code+'.json',dataDir);writeFileSync(tmp,JSON.stringify(r),{mode:0o600});renameSync(tmp,dest);rooms.set(r.code,r);};
   const send=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value));};
   const server=http.createServer(async(req,res)=>{
     try {
       const url=new URL(req.url,'http://local');
+      if(url.pathname==='/api/version'&&req.method==='GET')return send(res,200,release);
       if(url.pathname==='/healthz')return send(res,200,{ok:true});
       if(!(req.method==='GET'&&url.pathname.startsWith('/dream/')?allowAssets:allow)(req,res))return;
       if(url.pathname==='/harbor'){res.writeHead(302,{Location:'/harbor/'});return res.end()}
@@ -80,7 +82,7 @@ export function createServer({dataDir=new URL('./.data/',base),allow=makeLimiter
       function configure(r){const c=challenges.find(c=>c.id===body.challengeId);if(!c)throw new Error('关卡不存在');const n=Number(body.capacity);if(!Number.isInteger(n)||n<2||n>5||n<r.players.length)throw new Error('房间人数需为 2–5，且不能小于已加入人数');r.capacity=n;r.challengeId=c.id;}
       if(req.method==='POST'&&url.pathname==='/api/rooms'){
         if(!allow(req,res,true))return;
-        if(rooms.size>=policy.roomsPerGame)throw new Error('房间数已达上限');let code;do{code=String(randomInt(100000,1000000));}while(rooms.has(code));
+        if(rooms.size>=policy.roomsPerGame)throw new Error('房间数已达上限');let code;do{code=String(randomInt(100000,1000000));}while(rooms.has(code)||existsSync(new URL(code+'.json',dataDir)));
         const player={id:id(),token:secret(),name:nameOf(body.name)},room={schema:1,code,hostId:player.id,players:[player],game:null,version:1};configure(room);persist(room);record(req,res,'create','circuit',code,player.name);return send(res,201,{token:player.token,room:playerView(room,player.id)});
       }
       const m=url.pathname.match(/^\/api\/rooms\/(\d{6})(?:\/(prepare|unprepare|leave|join|start|action|reset|configure|kick|transfer|swap|accept|cancel|referee))?$/);if(!m)return send(res,404,{error:'接口不存在'});

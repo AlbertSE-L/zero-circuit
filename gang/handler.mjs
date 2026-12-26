@@ -1,9 +1,10 @@
+import {stamp} from '../shared/version.mjs'
 import {lobby} from '../shared/lobby.mjs'
 import {exchange} from '../shared/swap.mjs'
 import {policy,watchRooms,makeLimiter} from '../limits.mjs';
 
 import {randomBytes,randomInt,randomUUID} from 'node:crypto';
-import {unlinkSync,readFileSync, mkdirSync, readdirSync, writeFileSync, renameSync} from 'node:fs';
+import {existsSync,unlinkSync,readFileSync, mkdirSync, readdirSync, writeFileSync, renameSync} from 'node:fs';
 import {record} from '../analytics.mjs';
 import {act,deal,view,mods} from './engine.mjs';
 const html=readFileSync(new URL('./index.html',import.meta.url));
@@ -16,11 +17,12 @@ for (const file of readdirSync(saves)) {
     const room = JSON.parse(readFileSync(new URL(file,saves),'utf8'));
     if (room.code + '.json' !== file) throw Error('帮派存档房号错误');
     room.dealId??=randomUUID();room.chipEpoch??=0;room.chipVersions??=Array(room.players.length+1).fill(0);
-    rooms.set(room.code, room);
+    rooms.set(room.code, stamp(room,'gang'));
   }catch{console.warn('跳过无法读取的帮派存档：'+file)}
 }
 watchRooms(rooms,saves,sweeps);
 function commit(room){
+  stamp(room,'gang')
   room.updated=Date.now();
   const temp = new URL(room.code+'.tmp', saves);
   writeFileSync(temp, JSON.stringify(room), {mode:0o600});
@@ -41,7 +43,7 @@ return async function handleGang(req,res,path){
  if(b.cmd==='create'){
    if(!allow(req,res,true))return;
    if(rooms.size>=policy.roomsPerGame)throw Error('房间数已达上限');
-   let code;do{code=String(randomInt(100000,1000000))}while(rooms.has(code));r={code,v:0,players:[player()],phase:'lobby',wins:0,losses:0,mods:[]};i=0}
+   let code;do{code=String(randomInt(100000,1000000))}while(rooms.has(code)||existsSync(new URL(code+'.json',saves)));r={code,v:0,players:[player()],phase:'lobby',wins:0,losses:0,mods:[]};i=0}
  else if(!r)throw Error('房间不存在');
  else if(b.cmd==='join'){if(r.phase!=='lobby'||r.players.length>=6)throw Error('无法入座');const p=player();if(r.players.some(x=>x.name===p.name))throw Error('昵称重复');i=r.players.push(p)-1}
  else {if(i<0)throw Error('席位无效');if(b.cmd==='read'){if(b.v===r.v){res.writeHead(204,{'Cache-Control':'no-store'});return res.end()}return json(view(r,i))}

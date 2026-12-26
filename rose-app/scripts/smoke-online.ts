@@ -42,6 +42,7 @@ for(const count of sizes){
    clients.push(c);c.start();
   }
   await until(()=>clients.every(c=>c.getState()?.G?.players?.length===count),'connect all seats');
+  await Promise.all(credentials.map((key,i)=>post('/room-start',{matchID:roomID,playerID:String(i),credentials:key,ready:true})));
   await post('/room-start',{matchID:roomID,playerID:'0',credentials:credentials[0]});
   const identity=all[0];
   const active=await fetch(base+'/active-game?uid='+identity.uid,{headers:{'X-Rose-Session':identity.session}});

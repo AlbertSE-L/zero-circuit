@@ -1,19 +1,21 @@
+import {stamp,release} from '../shared/version.mjs'
 import {lobby} from '../shared/lobby.mjs'
 import {snapshots} from '../harbor/archive.mjs'
 import {exchange} from './swap.mjs'
 import {randomInt,randomUUID} from 'node:crypto'
-import {readFileSync,readdirSync,mkdirSync,writeFileSync,renameSync,unlinkSync} from 'node:fs'
+import {existsSync,readFileSync,readdirSync,mkdirSync,writeFileSync,renameSync,unlinkSync} from 'node:fs'
 import {policy,watchRooms} from '../limits.mjs'
 import {record} from '../analytics.mjs'
 export function roomsHandler(dataDir,sweeps,allow,{game,root,check,move,view,offline,count,limit,initPlayer,initialize,extension,store}){
  const dir=new URL(game+'/',dataDir),rooms=new Map()
  mkdirSync(dir,{recursive:true})
  for(const f of readdirSync(dir))if(/^\d{6}\.json$/.test(f)){
-  try{const r=JSON.parse(readFileSync(new URL(f,dir)));if(r.code+'.json'===f)rooms.set(r.code,r)}catch{console.warn('房间存档无法读取',f)}
+  try{const r=JSON.parse(readFileSync(new URL(f,dir)));if(r.code+'.json'===f)rooms.set(r.code,stamp(r,game))}catch{console.warn('房间存档无法读取',f)}
  }
  watchRooms(rooms,dir,sweeps)
  const backup=game==='harbor'?snapshots(store,rooms,dir):null
  function save(r){
+   stamp(r,game)
    const dest=new URL(r.code+'.json',dir),tmp=new URL(r.code+'.tmp',dir)
    r.v++;r.updated=Math.max(Date.now(),(r.updated||0)+1)
    writeFileSync(tmp,JSON.stringify(r),{mode:0o600});renameSync(tmp,dest);rooms.set(r.code,r);backup?.mark(r)
@@ -48,7 +50,7 @@ export function roomsHandler(dataDir,sweeps,allow,{game,root,check,move,view,off
    let raw='';req.setEncoding('utf8')
    for await(const part of req){raw+=part;check(raw.length<4096,'请求太大')}
    const b=JSON.parse(raw),cmd=b.cmd
-   if(b.protocol!==1)return json({error:'版本已更新，请关闭所有游戏页面后重开'},426)
+   if(b.protocol!==release.protocol)return json({error:'版本已更新，请关闭所有游戏页面后重开'},426)
    if(backup){
     try{await backup.init()}catch{return json({error:'正在恢复存档，请重试'},503)}
     changed=b.code
@@ -60,7 +62,7 @@ export function roomsHandler(dataDir,sweeps,allow,{game,root,check,move,view,off
     if(!allow(req,res,true))return
     check(rooms.size<policy.roomsPerGame,'房间已满')
     let code
-    do{code=String(randomInt(100000,1000000))}while(rooms.has(code))
+    do{code=String(randomInt(100000,1000000))}while(rooms.has(code)||existsSync(new URL(code+'.json',dir)))
     r={code,players:[],phase:'lobby',v:0}
     initialize?.(r,b)
    }else{

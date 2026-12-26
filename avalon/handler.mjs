@@ -1,8 +1,9 @@
+import {stamp} from '../shared/version.mjs'
 import {lobby} from '../shared/lobby.mjs'
 import {exchange} from '../shared/swap.mjs'
 import {policy,watchRooms,makeLimiter} from '../limits.mjs';
 import {randomBytes,randomInt,randomUUID} from 'node:crypto';
-import {mkdirSync,readdirSync,readFileSync,writeFileSync,renameSync} from 'node:fs';
+import {existsSync,mkdirSync,readdirSync,readFileSync,writeFileSync,renameSync} from 'node:fs';
 import {record} from '../analytics.mjs';
 import {catalog,configure} from './config.mjs';
 import {start,act,view} from './engine.mjs';
@@ -25,12 +26,13 @@ export function createAvalonHandler(dataDir,sweeps=[],allow=makeLimiter()){
           if(!room.lastFirstLeaderId && room.game.round===1 && room.game.rejects===0)room.lastFirstLeaderId=room.players[room.game.leader]?.id;
           room.game.firstLeaderId??=room.lastFirstLeaderId;
         }
-        rooms.set(storageCode,room);
+        rooms.set(storageCode,stamp(room,'avalon'));
       }
     }catch{console.warn('跳过无法读取的阿瓦隆存档')}
   }
 watchRooms(rooms,saves,sweeps);
 function commit(room){
+  stamp(room,'avalon')
     room.updated=Date.now();
     const storageCode=room.storageCode||room.code;
     const temporary=new URL(storageCode+'.tmp',saves);
@@ -39,7 +41,7 @@ function commit(room){
     rooms.set(storageCode,room);
   }
   const findRoom=code=>[...rooms.values()].find(room=>room.code===code||room.previousCodes?.includes(code));
-  function newCode(){let code;do{code=String(randomInt(100000,1000000))}while(findRoom(code));return code}
+  function newCode(){let code;do{code=String(randomInt(100000,1000000))}while(findRoom(code)||existsSync(new URL(code+'.json',saves)));return code}
   function reset(room,message){room.phase='lobby';room.game=null;room.receipts=[];room.message=message;room.players.forEach(p=>p.role=null)}
   return async function handleAvalon(req,res,path){
     function json(status,value){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value))}

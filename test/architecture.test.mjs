@@ -12,6 +12,12 @@ test('six internal entry points share the main service and expose no server modu
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
  t.after(async()=>{await new Promise(ok=>server.close(ok));rmSync(dir,{recursive:true,force:true})})
  const get=path=>fetch('http://127.0.0.1:'+server.address().port+path)
+ const version=await (await get('/api/version')).json()
+ assert.equal(version.version,JSON.parse(readFileSync(new URL('../package.json',import.meta.url))).version)
+ const created=await (await fetch('http://127.0.0.1:'+server.address().port+'/dream/room',{method:'POST',body:JSON.stringify({protocol:1,cmd:'create',name:'测试'})})).json()
+ const saved=JSON.parse(readFileSync(join(dir,'dream',created.code+'.json')))
+ assert.equal(saved.format.save,version.save)
+ assert.equal(saved.format.game,'dream')
  for(const path of ['/circuit','/gang/','/avalon/','/dream/','/cipher/','/harbor/']){
   const res=await get(path);assert.equal(res.status,200,path);assert.match(res.headers.get('content-type'),/html/)
   await res.text()
