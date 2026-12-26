@@ -99,6 +99,7 @@ async function postJson(url: string, body: unknown): Promise<Response> {
 }
 
 export interface RoomInfo {
+  ready?: string[];
   /** 房间是否已在服务器上创建 */
   exists: boolean;
   /** 房间人数（建房时确定）；房间不存在时为 undefined */
@@ -276,11 +277,13 @@ export async function setRoomSkills(opts: {
 
 /** 房主开局：服务器置 `started` 后，各客户端轮询到才显示牌桌 */
 export async function startRoom(opts: {
+  ready?: boolean;
   room: string;
   seat: string;
   credentials: string;
 }): Promise<void> {
   const response = await postJson(`${serverBase()}/room-start`, {
+    ready: opts.ready,
     matchID: opts.room,
     playerID: opts.seat,
     credentials: opts.credentials,

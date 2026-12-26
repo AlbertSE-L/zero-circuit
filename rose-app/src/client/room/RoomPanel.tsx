@@ -29,13 +29,15 @@ export function RoomPanel({
   transferMode: boolean;
   /** 换座 / 入座请求进行中：格子先禁用，避免重复点击 */
   busy: boolean;
-  onStart: () => void;
+  onStart: (ready?:boolean) => void;
   onToggleTransfer: () => void;
   onTransferHost: (seat: string) => void;
   onTakeSeat: (seat: string) => void;
   /** 房主保存技能组（presetId 为预设标识，如 base / 2025）；保存前已由弹窗确认 */
   onSetSkills: (presetId: string) => void;
 }) {
+  const ready = info.ready ?? [];
+  const waiting = Object.keys(info.seats).filter(k=>!ready.includes(k));
   const taken = Object.keys(info.seats).length;
   const hostLabel = info.hostSeat !== null ? `座位 ${Number(info.hostSeat) + 1}` : null;
   /** 房内技能组对应的预设（命中时用于展示明细；未命中预设则无从得知槽位，不展示） */
@@ -171,13 +173,17 @@ export function RoomPanel({
           </div>
         </div>
       )}
+      {!started && mySeat!==null && <div className="actions">
+        <button className="btn" onClick={()=>onStart(!ready.includes(mySeat))}>{ready.includes(mySeat)?'取消准备':'我已准备'}</button>
+        <span>准备 {ready.length}/{count} {waiting.length?'等待座位 '+waiting.map(k=>Number(k)+1).join('、'):''}</span>
+      </div>}
       {transferMode && (
         <p className="dim">点一个已入座的玩家，把房主转给他；再点「取消转移」即可退出。</p>
       )}
       {isHost && (
         <div className="actions">
           {!started && (
-            <button className="btn primary" disabled={taken < count} onClick={onStart}>
+            <button className="btn primary" disabled={taken < count || waiting.length>0} onClick={()=>onStart()}>
               开始游戏
             </button>
           )}
@@ -188,7 +194,7 @@ export function RoomPanel({
             <span className="dim">
               {taken < count
                 ? `还有 ${count - taken} 个空座位：坐满后才能开始（人凑不齐可回大厅改人数后重开房间）`
-                : '全员已就座，点击开始'}
+                : waiting.length?'等待全员准备':'全员已准备，点击开始'}
             </span>
           )}
         </div>

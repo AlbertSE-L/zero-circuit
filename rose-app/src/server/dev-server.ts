@@ -389,7 +389,7 @@ function registerResetRoom(): void {
     // 重开后回到「等待开局」状态：房间号保留，重新进入时按新配置建房再开局；房主待重新入座后推得
     const extra = roomExtras.get(matchID);
     if (extra) {
-      extra.started = false;
+      extra.ready = {}; extra.started = false;
       extra.hostSeat = null;
       extra.hostToken = null;
       extra.hostAbsentSince = null;
@@ -433,6 +433,7 @@ const roomExtras = new Map<
     /** 房间技能组（水晶槽 1-12 → 技能 id）：由房主持有、可修改；建局时作为 setupData 固化进对局 */
     loadout: SkillLoadout;
     /** 当前房主的座位号；null = 尚未推得（新房间 / 刚重开） */
+    ready?: Record<string,string>;
     hostSeat: string | null;
     /** hostSeat 上那位房主的座位凭据：座位被清空或换了人（凭据不同）即视为房主已离开 */
     hostToken: string | null;
@@ -714,6 +715,7 @@ function registerRoomApi(): void {
       exists: players !== undefined,
       numPlayers: players ? Object.keys(players).length : undefined,
       name: extra?.name ?? `房间 ${matchID}`,
+      ready: players ? Object.keys(players).filter(k=>players[k]?.credentials && extra?.ready?.[k]===players[k].credentials) : [],
       started: extra?.started === true,
       /** 房内技能组（展示用）：id 为预设标识（base / 2025），未命中预设时为 null；sig 供客户端检测变化 */
       skillset: extra ? skillsetOf(extra) : { id: 'base', name: '初版', sig: loadoutSignature(LOADOUT_BASE) },
@@ -809,6 +811,7 @@ function registerRoomApi(): void {
       ctx.body = { error: '对局已开始，无法修改技能组；请先「重开」' };
       return;
     }
+    extra.ready = {};
     extra.loadout = resolveLoadout(body?.loadout);
     ctx.body = { ok: true, skillset: skillsetOf(extra) };
   });
@@ -816,7 +819,7 @@ function registerRoomApi(): void {
   server.router.post('/room-start', koaBody(), async (ctx) => {
     if (!rateAllow(ctx, 'room-ops', 60)) return;
     const body = ctx.request.body as
-      | { matchID?: unknown; playerID?: unknown; credentials?: unknown }
+      | { matchID?: unknown; ready?: boolean; playerID?: unknown; credentials?: unknown }
       | undefined;
     const matchID = typeof body?.matchID === 'string' ? body.matchID : null;
     const playerID = typeof body?.playerID === 'string' ? body.playerID : null;
@@ -835,6 +838,14 @@ function registerRoomApi(): void {
     if (!player?.credentials || player.credentials !== credentials) {
       ctx.throw(403, 'Invalid credentials');
     }
+    const extra = roomExtra(matchID);
+    if(extra.started) return ctx.throw(409,'本局已开始');
+    const ready = extra.ready ??= {};
+    if(typeof body?.ready === 'boolean' && credentials){
+      if(body.ready) ready[playerID]=credentials;
+      else delete ready[playerID];
+      ctx.body={ok:true}; return;
+    }
     if (resolveHostSeat(matchID, players) !== playerID) {
       ctx.throw(403, 'Only the host can start the game');
     }
@@ -850,7 +861,11 @@ function registerRoomApi(): void {
       };
       return;
     }
-    roomExtra(matchID).started = true;
+    if(Object.keys(players).some(k=>!ready[k] || ready[k]!==players[k].credentials)){
+      ctx.status=409; ctx.body={error:'请等待全员准备'}; return;
+    }
+    extra.ready={};
+    extra.started = true;
     ctx.body = { started: true };
   });
 
@@ -1176,7 +1191,7 @@ function registerAccountApi(): void {
 
 /** 房间已空且没有对局：复位开局状态、房主、在线记录与 UID 绑定（等人回来按规则重新推得房主） */
 function resetEmptyRoomState(extra: ReturnType<typeof roomExtra>): void {
-  extra.started = false;
+  extra.ready = {}; extra.started = false;
   extra.hostSeat = null;
   extra.hostToken = null;
   extra.hostAbsentSince = null;

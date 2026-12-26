@@ -669,11 +669,11 @@ export function App() {
   }
 
   /** 房主开局：服务器置 started 后，各客户端最多 3 秒（轮询）内显示牌桌 */
-  async function startGame() {
+  async function startGame(ready?:boolean) {
     if (setup.room === null || setup.seat === null || setup.credentials === null) return;
     setRoomError(null);
     try {
-      await startRoom({
+      await startRoom({ready,
         room: setup.room,
         seat: setup.seat,
         credentials: setup.credentials,
@@ -873,7 +873,7 @@ export function App() {
           isHost={isHost}
           transferMode={transferMode}
           busy={seatBusy !== null}
-          onStart={() => void startGame()}
+          onStart={ready => void startGame(ready)}
           onToggleTransfer={() => setTransferMode((prev) => !prev)}
           onTransferHost={(seat) => void transferHostTo(seat)}
           onTakeSeat={(seat) => void takeSeat(seat)}
