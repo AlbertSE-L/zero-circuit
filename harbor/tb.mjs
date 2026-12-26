@@ -97,6 +97,8 @@ function information(r,i,k,a){
  let truth,options,label=roles[k]
  if(k<3){
   const candidates=all.filter(x=>x!==i&&group(ps[x].role)===k)
+  // A five-seat Baron game can leave the Washerwoman as the sole Townsfolk.
+  if(k===0&&!candidates.length&&ps[i].role===0)candidates.push(i)
   const names=roles.filter((_,x)=>group(x)===k)
   options=k?['没有此类角色']:[]
   const pair=(x,y,name)=>[x,y].sort((a,b)=>a-b).map(seat).join('、')+' 中有 '+name

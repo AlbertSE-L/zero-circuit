@@ -72,3 +72,12 @@ test('Mayor and Saint resolve before another night',()=>{
  while(s.ballot)send(s,s.ballot.order[0],'cast',{yes:true})
  send(s,0,'endDay');assert.match(s.winner,/圣徒/)
 })
+
+test('five-seat Baron with sole Washerwoman offers a selectable truthful pair',()=>{
+ const r=game([0,13,16,19,21])
+ const q=r.job.choices[0]
+ assert(q.options.includes(q.truth))
+ assert(q.truth.includes('1号')&&q.truth.includes('洗衣妇'))
+ settle(r,[q.truth],'唯一镇民')
+ assert.equal(r.turn,1)
+})
