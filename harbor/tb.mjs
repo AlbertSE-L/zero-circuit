@@ -1,3 +1,4 @@
+import {clear,legalInfo} from './registration.mjs'
 import {randomUUID} from 'node:crypto'
 import {roles,tips,group} from './tb-data.mjs'
 import {draft,sample,validate} from './tb-setup.mjs'
@@ -19,7 +20,7 @@ export function status(p,n){
  return {poisoned,drunk,active:!p.dead&&!poisoned&&!drunk}
 }
 const active=(r,i)=>status(r.players[i],r.night).active
-const healthy=(r,i)=>r.players[i].poisonedOn!==r.night&&r.players[i].role!==14
+const healthy=(r,i)=>clear(r.players[i],r.night)
 const by=(r,k)=>live(r).find(i=>r.players[i].role===k)
 const win=(r,s)=>{r.winner=s;phase(r,'done');log(r,s)}
 function finish(r){
@@ -92,39 +93,10 @@ function review(r,i,label,truth,options,kind='info',data={}){
  r.deadline=null;phase(r,'review')
 }
 function information(r,i,k,a){
- const ps=r.players,L=live(r),n=L.length,j=L.indexOf(i),all=ids(r)
- const evil=x=>ps[x].role>=17
- let truth,options,label=roles[k]
- if(k<3){
-  const candidates=all.filter(x=>x!==i&&group(ps[x].role)===k)
-  // A five-seat Baron game can leave the Washerwoman as the sole Townsfolk.
-  if(k===0&&!candidates.length&&ps[i].role===0)candidates.push(i)
-  const names=roles.filter((_,x)=>group(x)===k)
-  options=k?['没有此类角色']:[]
-  const pair=(x,y,name)=>[x,y].sort((a,b)=>a-b).map(seat).join('、')+' 中有 '+name
-  for(const x of all)for(const y of all)if(x<y&&x!==i&&y!==i)for(const name of names)options.push(pair(x,y,name))
-  if(candidates.length){
-   const x=sample(candidates)[0],y=sample(all.filter(z=>z!==i&&z!==x))[0]
-   truth=pair(x,y,roles[ps[x].role])
-  }else truth=options[0]
-  options=[truth,...options.filter(x=>x!==truth)]
- }else if(k===3||k===4){
-  truth=String(k===3?all.filter(x=>evil(x)&&evil((x+1)%ps.length)).length:[L.at(j-1),L[(j+1)%n]].filter(evil).length)
-  options=Array.from({length:k===3?ps.length+1:3},(_,i)=>String(i))
- }else if(k===5){
-  label+=' '+a.map(seat).join('、')
-  truth=a.some(x=>x===r.decoy||ps[x].role===21)?'是':'否';options=['是','否']
- }else if(k===6||k===8){
-  const target=k===6?r.executed:a[0]
-  label+=' '+seat(target);truth=roles[ps[target].role];options=roles
- }else return
- const affected=!healthy(r,i)
- const flexible=ps.some(p=>[15,18].includes(p.role)&&p.poisonedOn!==r.night)
- if(!affected&&!flexible&&k<3){
-  options=options.filter(text=>text==='没有此类角色'?truth===text:all.some(x=>group(ps[x].role)===k&&text.endsWith(' '+roles[ps[x].role])&&text.split(' ')[0].split('、').includes(seat(x))))
- }
- if(affected||k<3||flexible)review(r,i,label,truth,options)
- else tell(r,i,label+' · '+truth)
+ const {label,truth,options}=legalInfo(r,i,k,a)
+ if(options.length>1)return review(r,i,label,truth,options,'info',{k,a})
+ tell(r,i,label+' · '+truth)
+ r.audit.push({night:r.night,manual:false,reason:'唯一合法结果',results:[{i,label,truth,given:truth}],poison:null,guard:r.guard??null,attack:null})
 }
 function advance(r){
  r.turn=null
