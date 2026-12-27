@@ -167,7 +167,7 @@ function players(){
   if(phase==='day')out+='<section>'+esc(r.log.at(-1))+'<p>请自由讨论，房主在讨论结束后开启投票。</p>'+(host?btn('vote','开放提名','primary full'):'')+'</section>'
   if(phase==='review')out+='<section>等待说书人裁决</section>'
   if(r.waitingCount||waiting.length)out+='<p class="muted">待确认 · '+(phase==='night'?r.waitingCount+' 人':names(waiting))+'</p>'
-  if(done)out+='<section><h2>信号复盘</h2>'+(r.recap||[]).map(a=>'<p><b>第'+a.night+'夜</b>　'+esc(a.reason)+'</p>'+a.results.map(x=>seat(x.i)+' '+display(ps[x.i].role)+' '+esc(describe(x.label))+' · '+esc(describe(x.given))+(x.reason?'（'+x.reason+'，基准 '+esc(describe(x.truth))+'）':'')).join('<br>')).join('')+'</section>'
+  if(done)out+=standard(r)?publicRecap(r.recap):'<section><h2>信号复盘</h2>'+(r.recap||[]).map(a=>'<p><b>第'+a.night+'夜</b>　'+esc(a.reason)+'</p>'+a.results.map(x=>seat(x.i)+' '+display(ps[x.i].role)+' '+esc(describe(x.label))+' · '+esc(describe(x.given))+(x.reason?'（'+x.reason+'，基准 '+esc(describe(x.truth))+'）':'')).join('<br>')).join('')+'</section>'
   if(!lobby)out+='<details id="log" '+(done?'open':'')+'><summary>行动记录 · '+r.log.length+'</summary>'+lines(r.log?.map(describe))+'</details>'
   const status=host&&!done?'<section id="deskStatus"><div class="row"><b id="deskState" role="status"></b><em id="remaining"></em></div>'+
    (r.review?'<div class="bar">'+(r.review.deadline==null?'':btn('extend','再等 60 秒'))+btn('fallback','本夜立即托管')+'</div>':'')+
@@ -250,6 +250,21 @@ function players(){
  render();net.start()
 }
 
+function publicRecap(rows){
+ if(!rows?.length)return '<section>本局没有可展示的结构化记录，请查看行动记录。</section>'
+ const parts=rows.map(x=>{
+  const a=seat(x.i),b=seat(x.target)
+  const text={
+   info:a+' · '+tb.roles[x.skill]+' 信息已发放',
+   vote:a+'提名'+b+' · 有效赞成 '+x.count+' 票',
+   instant:a+'提名'+b+' · 即时处决，跳过表决',
+   claim:a+'自称猎手，指定'+b+' · '+(x.hit?'目标死亡':'无人死亡'),
+   execute:a+'被处决',pass:'无人被处决'
+  }[x.kind]
+  return '<p><b>第'+x.night+(x.kind==='info'?'夜':'天')+'</b>　'+esc(text||'公开事件')+'</p>'
+ })
+ return '<section><h2>本局复盘</h2><small>信息按当时显示的技能记录，不展示私信内容。</small>'+parts.join('')+'</section>'
+}
 function publicPanel(r,player=false){
  if(!['day','nominate'].includes(r.phase))return ''
  const members=r.players.map((p,i)=>p.dead?'':'<option value="'+i+'">'+seat(i)+' '+esc(p.name)+'</option>').join('')

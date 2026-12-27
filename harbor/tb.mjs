@@ -15,6 +15,10 @@ const seat=i=>(i+1)+'号'
 const phase=(r,p)=>{r.step=randomUUID();r.phase=p}
 const log=(r,s)=>r.log.push('第'+r.night+'天 · '+s)
 const tell=(r,i,s)=>r.players[i].mail.push('第'+r.night+'夜 · '+s)
+// Store only server-generated public fields. Never serialize desk audit or free text.
+function remember(r,kind,fields){
+ if(r.timeline)r.timeline.push({night:r.night,kind,...fields})
+}
 const mask=p=>p.role===14?p.mask:p.role
 export function status(p,n){
  const poisoned=p.poisonedOn===n&&n>0,drunk=p.role===14
@@ -65,7 +69,7 @@ export function configure(r,b){
  const d=structuredClone(r.draft),n=r.players.length
  if(b.op==='confirm'){
   validate(d,n)
-  Object.assign(r,{bluffs:d.bluffs,mask:d.mask,decoy:d.decoy,draft:null,undoDraft:null,night:0,log:[],audit:[],executed:null,events:[]})
+  Object.assign(r,{bluffs:d.bluffs,mask:d.mask,decoy:d.decoy,draft:null,undoDraft:null,night:0,log:[],audit:[],executed:null,events:[],timeline:[]})
   r.players.forEach((p,i)=>Object.assign(p,{lateAlly:null,role:d.deck[i],mask:d.deck[i]===14?d.mask:null,used:false,dead:false,spent:false,mail:[]}))
   for(const [i,p] of r.players.entries())if(n>=7&&p.role>=17)p.lateAlly=ids(r).filter(j=>j!==i&&r.players[j].role>=17).map(j=>seat(j)+(p.role!==21&&r.players[j].role===21?'（恶魔）':'')).join('、')
   night(r);return
@@ -97,6 +101,7 @@ function review(r,i,label,truth,options,kind='info',data={}){
 function information(r,i,k,a){
  const {label,truth,options}=legalInfo(r,i,k,a)
  if(options.length>1)return review(r,i,label,truth,options,'info',{k,a})
+ remember(r,'info',{i,skill:k})
  tell(r,i,label+' · '+truth)
  r.audit.push({night:r.night,manual:false,reason:'唯一合法结果',results:[{i,label,truth,given:truth}],poison:null,guard:r.guard??null,attack:null})
 }
@@ -157,20 +162,24 @@ function act(r,i,a){
 }
 function execute(r,i){
  if(i!=null){
+  remember(r,'execute',{i})
   log(r,seat(i)+'被处决')
   kill(r,i,'处决')
  }else{
   const m=by(r,12)
   if(live(r).length===3&&m!=null&&active(r,m))return win(r,'善良获胜 · 镇长')
+  remember(r,'pass',{})
   log(r,'无人被处决')
  }
  if(r.phase!=='done'&&!finish(r))night(r)
 }
 function virgin(r,i){
+ remember(r,'instant',{i,target:r.ballot.target})
  r.ballot=null
  execute(r,i)
 }
 function shot(r,i,x,hit){
+ remember(r,'claim',{i,target:x,hit:!!hit})
  if(hit&&!r.players[x].dead){
   kill(r,x,'猎手');log(r,seat(x)+'死亡');finish(r)
  }else log(r,'无人死亡')
@@ -209,7 +218,10 @@ export function settle(r,values,reason,edit){
  if(job.kind==='heir')kill(r,i,'夜袭',x)
  else if(job.kind==='mayor'){
   if(x!==r.guard&&!(r.players[x].role===11&&active(r,x)))kill(r,x,'夜袭')
- }else tell(r,i,q.label+' · '+v)
+ }else{
+  if(job.kind==='info'&&Number.isInteger(job.data?.k))remember(r,'info',{i,skill:job.data.k})
+  tell(r,i,q.label+' · '+v)
+ }
  advance(r)
 }
 function reset(r){
@@ -217,7 +229,7 @@ function reset(r){
   for(const k of ['role','mask','poisonedOn','used','action','lateAlly'])delete p[k]
   Object.assign(p,{dead:false,spent:false,mail:[],prepared:false})
  }
- for(const k of ['spyHistory','spyBook','draft','undoDraft','bluffs','decoy','mask','queue','master','guard','turn','job','deadline','winner','ballot','executed','deaths','setupAt'])delete r[k]
+ for(const k of ['timeline','spyHistory','spyBook','draft','undoDraft','bluffs','decoy','mask','queue','master','guard','turn','job','deadline','winner','ballot','executed','deaths','setupAt'])delete r[k]
  Object.assign(r,{log:[],ballots:[],audit:[],threads:[],events:[],night:0,paused:false,delay:0,swap:null})
  phase(r,'lobby')
 }
@@ -263,7 +275,9 @@ export function move(r,i,b){
    if(butler!=null&&active(r,butler)&&r.master!=null&&!ballot.yes.includes(r.master)&&!(i===r.master&&b.yes))
     ballot.yes=ballot.yes.filter(x=>x!==butler)
   }
-  cast(r,i,b.yes);return
+  cast(r,i,b.yes)
+  if(!r.ballot)remember(r,'vote',{i:ballot.by,target:ballot.target,count:ballot.yes.length})
+  return
  }
  if(host&&cmd==='endDay'&&r.phase==='nominate'){
   const max=Math.max(0,...r.ballots.map(x=>x.yes.length))
@@ -283,6 +297,6 @@ export function view(r,i){
  return {...readiness(r),...visible(r,i),host,me:i,players,identity,task:taskNow,grimoire,mail:p.mail,
   code:r.code,step:r.step,v:r.v,phase:r.phase,night:r.night,hosting:r.hosting,swap:r.swap,
   ballot:r.ballot,ballots:r.ballots||[],threshold:Math.ceil(players.filter(p=>!p.dead).length/2),
-  waiting:[],waitingCount:0,winner:r.winner,log:r.log||[],recap:done?[]:undefined,
+  waiting:[],waitingCount:0,winner:r.winner,log:r.log||[],recap:done?(r.timeline||[]):undefined,
   ...(i===host?{invited:!!(r.grant||r.invite),online:!!r.online,disconnected:!!r.disconnected}:{} )}
 }
