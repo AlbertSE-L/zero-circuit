@@ -184,6 +184,11 @@ function shot(r,i,x,hit){
   kill(r,x,'猎手');log(r,seat(x)+'死亡');finish(r)
  }else log(r,'无人死亡')
 }
+export function setPolicy(r,b){
+ check(['day','nominate'].includes(r.phase)&&r.step===b.step&&r.v===b.version&&!r.paused)
+ check(typeof b.shot==='boolean'&&typeof b.virgin==='boolean')
+ r.policy={shot:b.shot,virgin:b.virgin}
+}
 export function announce(r,{actor,target,kind,step}){
  check(step===r.step&&['day','nominate'].includes(r.phase)&&kind==='slay')
  const p=r.players[actor],q=r.players[target]
@@ -194,8 +199,8 @@ export function announce(r,{actor,target,kind,step}){
  const valid=p.role===10&&active(r,actor)&&!p.used
  if(p.role===10)p.used=true
  r.step=randomUUID()
- if(valid&&q.role!==21&&registered(q,r.night).includes(21))return review(r,actor,'陌客是否被视为恶魔','否',['否','是'],'shot',{target,phase:r.phase})
- shot(r,actor,target,valid&&q.role===21)
+ const hit=valid&&(q.role===21||r.policy?.shot===true&&registered(q,r.night).includes(21))
+ shot(r,actor,target,hit)
 }
 export function settle(r,values,reason,edit){
  const job=r.job
@@ -229,13 +234,15 @@ function reset(r){
   for(const k of ['role','mask','poisonedOn','used','action','lateAlly'])delete p[k]
   Object.assign(p,{dead:false,spent:false,mail:[],prepared:false})
  }
- for(const k of ['timeline','spyHistory','spyBook','draft','undoDraft','bluffs','decoy','mask','queue','master','guard','turn','job','deadline','winner','ballot','executed','deaths','setupAt'])delete r[k]
+ for(const k of ['policy','timeline','spyHistory','spyBook','draft','undoDraft','bluffs','decoy','mask','queue','master','guard','turn','job','deadline','winner','ballot','executed','deaths','setupAt'])delete r[k]
  Object.assign(r,{log:[],ballots:[],audit:[],threads:[],events:[],night:0,paused:false,delay:0,swap:null})
  phase(r,'lobby')
 }
 export function move(r,i,b){
  const {cmd,j}=b,host=i===(r.host??0),ps=r.players
  check(b.step===r.step)
+ if(cmd==='declare')check(b.actor===i,'只能本人声明')
+ if(cmd==='confirm')check(r.threads?.some(t=>t.id===b.id&&t.claim?.actor===i),'只能本人确认')
  if(contact(r,i,b,announce))return
  if(cmd==='leave'||cmd==='kick'){
   check(cmd==='leave'||host&&Number.isInteger(j)&&j!==i&&ps[j])
@@ -261,8 +268,10 @@ export function move(r,i,b){
   if(v.role===9&&!v.used){
    v.used=true
    if(active(r,j)){
-    if(group(ps[i].role)===0)return virgin(r,i)
-    if(registered(ps[i],r.night).some(t=>group(t)===0))review(r,i,'间谍是否视为镇民触发贞洁者','否',['否','是'],'virgin')
+    if(group(ps[i].role)===0||r.policy?.virgin===true&&registered(ps[i],r.night).some(t=>group(t)===0)){
+     log(r,'首次提名触发即时处决，跳过表决')
+     return virgin(r,i)
+    }
    }
   }
   return

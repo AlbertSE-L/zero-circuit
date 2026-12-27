@@ -1,14 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {announce,move,settle} from '../harbor/tb.mjs'
+import {announce,move,settle,setPolicy} from '../harbor/tb.mjs'
 const room=(...deck)=>({night:2,players:deck.map(role=>({role,mail:[]})),phase:'day',audit:[],online:true,events:[],deaths:[],queue:[],log:[],ballots:[]})
 const shoot=r=>announce(r,{kind:'slay',actor:0,target:1})
 test('G03 valid shot only, default spare, no illicit double use',()=>{
  for(const value of ['否','是']){
   const r=room(10,15,17,4,21)
-  shoot(r);assert.equal(r.job.choices[0].auto,'否')
-  assert.throws(()=>settle(r,['3号'],'非法'))
-  settle(r,[value],'猎手');assert.equal(!!r.players[1].dead,value==='是')
+  if(value==='是')setPolicy(r,{shot:true,virgin:false})
+  shoot(r);assert(!r.job);assert.equal(!!r.players[1].dead,value==='是')
   assert(r.players[0].used)
  }
  for(const i of [0,1]){
@@ -18,11 +17,11 @@ test('G03 valid shot only, default spare, no illicit double use',()=>{
 })
 test('Virgin registration subject to both seats and first nomination',()=>{
  for(const poisoned of [-1,0,1]){
-  const r=room(18,9,4,11,21);r.phase='nominate'
+  const r=room(18,9,4,11,21);r.phase='nominate';setPolicy(r,{shot:false,virgin:true})
   if(poisoned>=0)r.players[poisoned].poisonedOn=2
   move(r,0,{cmd:'nominate',j:1})
   assert(r.players[1].used)
-  if(poisoned<0){settle(r,['是'],'触发');assert(r.players[0].dead)}
+  if(poisoned<0){assert(!r.job);assert(r.players[0].dead)}
   else assert.equal(r.phase,'vote')
  }
 })

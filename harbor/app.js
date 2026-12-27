@@ -143,7 +143,7 @@ function players(){
     const t=r.inbox.find(x=>!x.closed)
     out+=btn('private','私密咨询'+(t?(t.waiting==='confirm'?' · 等你确认':t.waiting?' · 请回应':t.claim?' · 等主持复述':' · 等待主持'):r.inbox.length?' · 查看记录':''))
     if(standard(r)&&!t&&!task&&['night','review'].includes(phase))out+='<p class="muted">'+(r.task?'请查看身份与行动':'本阶段处理中，无需重复提交')+'</p>'
-    if(!t&&['day','nominate'].includes(phase))out+=publicPanel(r,true)
+    if(!t&&(!standard(r)||!ps[me].dead)&&['day','nominate'].includes(phase))out+=publicPanel(r,true)
    }
   }
   if(done)out+='<h2>'+esc(describe(r.winner))+'</h2>'
@@ -165,7 +165,7 @@ function players(){
    const b=r.ballot,turn=b?.order[0]
    out+='<div class="foot">门槛 '+r.threshold+' 票 · '+(r.ballots.map(x=>seat(x.target)+' '+x.yes.length+'票').join(' / ')||'暂无已完成提名')
    if(b){
-    out+='<p>'+seat(b.by)+'提名'+seat(b.target)+' · 当前 '+b.yes.length+' 票</p><em>轮到 '+seat(turn)+' · '+esc(ps[turn].name)+'</em>'
+    out+='<p>'+seat(b.by)+'提名'+seat(b.target)+' · 暂计 '+b.yes.length+' 票</p><em>轮到 '+seat(turn)+' · '+esc(ps[turn].name)+'</em>'
     if(turn===me)out+='<div class="bar">'+btn('no','不投')+btn('yes',ps[me].dead?'使用遗票':'赞成','primary')+'</div>'
    }else{
     out+='<p>存活者可点座位提名，每人每天一次。</p>'
@@ -202,7 +202,7 @@ function players(){
     const text=prompt(history+'\n向说书人私下提问，发送后暂停推进')
     if(text?.trim())net.send('ask',{text})
    }else if(t.waiting==='confirm'){
-    if(confirm(history+'\n确定向全桌发布此声明？'))net.send('confirm',{id:t.id})
+    if(confirm(history+'\n'+(t.claim?'目标 '+seat(t.claim.target)+' · ':'')+'确定向全桌发布此声明？'))net.send('confirm',{id:t.id})
     else if(confirm('撤回本次声明？'))net.send('withdraw',{id:t.id})
    }else if(t.waiting==='player'){
     const text=prompt(history+'\n私下回复')
@@ -277,7 +277,7 @@ function publicRecap(rows){
 function publicPanel(r,player=false){
  if(!['day','nominate'].includes(r.phase))return ''
  const members=r.players.map((p,i)=>p.dead?'':'<option value="'+i+'">'+seat(i)+' '+esc(p.name)+'</option>').join('')
- return '<section><h2>登记公共行动</h2><small>只记录公开声明，不判定发言真假。每人每种每天一次。</small><label>发起人<select id="actor">'+(player&&r.me!==r.host?'<option value="'+r.me+'">'+seat(r.me)+'</option>':members)+'</select></label><label>声明<select id="kind">'+(standard(r)?'<option value="slay">声明猎手</option>':'<option value="question">公开质疑</option><option value="escort">声明点亮引航灯</option>')+'</select></label><label>对象<select id="target">'+members+'</select></label>'+btn(player?'declare':'announce',player?'提交主持复核':'预览并确认发布','full primary')+'</section>'
+ return '<section><h2>登记公共行动</h2><small>只记录公开声明，不判定发言真假。每人每种每天一次。</small><label>发起人<select id="actor">'+(player&&(standard(r)||r.me!==r.host)?'<option value="'+r.me+'">'+seat(r.me)+'</option>':members)+'</select></label><label>声明<select id="kind">'+(standard(r)?'<option value="slay">声明猎手</option>':'<option value="question">公开质疑</option><option value="escort">声明点亮引航灯</option>')+'</select></label><label>对象<select id="target">'+members+'</select></label>'+btn(player?'declare':'announce',player?'提交主持复核':'预览并确认发布','full primary')+'</section>'
 }
 function deskTools(r){
  const d=r.draft
@@ -342,6 +342,9 @@ function desk(){
    state=r;signature=sig;job=r.job;deskStep=r.step
    $('view').innerHTML='<div class="tag">'+esc(edition(r.edition).title)+'</div><h2>'+r.code+' · '+phases[r.phase]+'　'+(r.night?'第'+r.night+'轮':'')+'</h2>'+
     '<p>存活 '+r.players.filter(p=>!p.dead).length+' 人　'+(r.mask?' · 梦中身份 '+display(r.mask):'')+(r.bluffs?.length?' · 伪装 '+r.bluffs.map(display).join('、'):'')+(r.decoy!=null?'假信标 '+seat(r.decoy):'')+'</p>'+
+    (standard(r)&&['day','nominate'].includes(r.phase)?'<section><b>即时判定 · 本局后续生效</b><p>仅在规则允许时使用，确认声明前可调整。</p>'+
+     btn('policy-shot','猎手对陌客 · '+(r.policy?.shot?'判为恶魔':'不判为恶魔'),'full')+
+     btn('policy-virgin','间谍首次提名贞洁者 · '+(r.policy?.virgin?'触发':'不触发'),'full')+'</section>':'')+
     (standard(r)&&r.turn!=null&&r.phase==='night'?'<section>等待 '+seat(r.turn)+' 行动</section>':'')+deskTools(r)+(!r.hosting||r.hosting==='auto'?publicPanel(r):'')+(job?'<section class="current"><div class="row"><b>本夜裁决</b><em id="timer"></em></div>'+
     job.choices.map((q,i)=>'<p>'+seat(q.i)+' '+display(r.players[q.i].role)+' · '+q.reason+' · '+esc(describe(q.label))+'　基准 '+esc(describe(q.truth))+'</p><select id="q'+i+'">'+q.options.map(x=>'<option value="'+esc(x)+'" '+(x===q.auto?'selected':'')+'>'+esc(describe(x))+'</option>').join('')+'</select><small>托管建议 '+esc(describe(q.auto))+' · '+q.basis+'</small>').join('')+
     bookTools(r)+lines(job.fixed.map(x=>seat(x.i)+' '+display(r.players[x.i].role)+' '+describe(x.label)+' · '+describe(x.given)+'（锁定）'))+'<input id="why" placeholder="裁决理由（仅主持可见）" maxlength="160">'+btn('judge','提交本次裁决','full primary')+'</section>':'')+
@@ -357,6 +360,10 @@ function desk(){
   if(cmd==='attach'){
    auth={code:$('code').value.trim(),grant:auth.grant||(!ticket?sessionStorage.getItem('desk:'+room):null),key:$('key').value.trim()||auth.key}
    signature='';call(cmd)
+  }
+  if(active&&cmd?.startsWith('policy-')){
+   const key=cmd.slice(7)
+   return call('policy',{step:deskStep,version:state.policyVersion,shot:!!state.policy?.shot,virgin:!!state.policy?.virgin,[key]:!state.policy?.[key]})
   }
   if(cmd?.startsWith('draft-')&&active){
    const [,op,k]=cmd.split('-'),d=state.draft
