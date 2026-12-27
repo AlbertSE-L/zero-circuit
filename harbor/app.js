@@ -99,6 +99,14 @@ function players(){
   const late=q&&q.deadline!=null&&now-q.started>=30000
   const warn=r.delay||r.disconnected||late
   label.textContent=r.delay?(r.delay===2?'主持待办已超过两分钟':'主持待办超过一分钟，请检查连接'):r.disconnected?'说书人断联':late?'裁决响应延迟':q&&r.online?'等待裁决':r.online?(r.lastManual?'已连接 · 上次已裁决':'控制台已连接'):r.hosting!=='auto'?'等待主持接入':r.invited?'等待连接 · 自动托管':'自动托管'
+  if(standard(r)){
+   const connection=r.online?'主持已连接':r.disconnected?'说书人断联':r.inviteUntil?'邀请待领取':'等待主持接入'
+   const delay=r.delay===2?' · 请协调接管':r.delay?' · 请核对连接':''
+   label.textContent=connection+delay
+   const wait=r.pendingSince==null?'':'待办已等 '+Math.max(0,Math.floor((now-r.pendingSince)/1000))+' 秒'
+   const invite=r.inviteUntil?(now>=r.inviteUntil?'邀请已过期':'邀请剩余 '+Math.ceil((r.inviteUntil-now)/60000)+' 分钟'):''
+   $('remaining').textContent=[wait,invite].filter(Boolean).join(' · ')
+  }
   panel.classList.toggle('warning',!!warn)
   if(q&&$('remaining'))$('remaining').textContent=q.deadline==null?'等待主持':Math.max(0,Math.ceil((q.deadline-now)/1000))+' 秒后自动托管'
   const id=warn?r.step+label.textContent:''
@@ -133,7 +141,8 @@ function players(){
    if(host)out+=btn(r.paused?'resume':'pause',r.paused?'恢复对局':'暂停对局')
    if(r.hosting!=='auto'&&phase!=='setup'){
     const t=r.inbox.find(x=>!x.closed)
-    out+=btn('private','私密咨询'+(t?(t.waiting?' · 请回应':' · 等待主持'):r.inbox.length?' · 查看记录':''))
+    out+=btn('private','私密咨询'+(t?(t.waiting==='confirm'?' · 等你确认':t.waiting?' · 请回应':t.claim?' · 等主持复述':' · 等待主持'):r.inbox.length?' · 查看记录':''))
+    if(standard(r)&&!t&&!task&&['night','review'].includes(phase))out+='<p class="muted">'+(r.task?'请查看身份与行动':'本阶段处理中，无需重复提交')+'</p>'
     if(!t&&['day','nominate'].includes(phase))out+=publicPanel(r,true)
    }
   }
@@ -171,7 +180,7 @@ function players(){
   if(!lobby)out+='<details id="log" '+(done?'open':'')+'><summary>行动记录 · '+r.log.length+'</summary>'+lines(r.log?.map(describe))+'</details>'
   const status=host&&!done?'<section id="deskStatus"><div class="row"><b id="deskState" role="status"></b><em id="remaining"></em></div>'+
    (r.review?'<div class="bar">'+(r.review.deadline==null?'':btn('extend','再等 60 秒'))+btn('fallback','本夜立即托管')+'</div>':'')+
-   (r.disconnected||r.review?btn('invite','复制恢复链接及提示词','full'):'')+'</section>':''
+   (r.disconnected||r.review||r.delay?btn('invite','复制恢复链接及提示词','full'):'')+'</section>':''
   app.innerHTML='<div class="tag">'+esc(edition(r.edition).title)+'</div>'+status+out
   refreshDesk()
   manage.innerHTML=(host?'<section><b>说书人 · 不占座</b><p class="muted">只交给一位可信主持。领取后可查看全局，重开仍有效。</p><div class="bar">'+btn('invite',r.invited?'换发并复制邀请':'复制说书人邀请')+(r.invited?btn('revoke','撤销','danger'):'')+'</div></section>':'')+
@@ -319,7 +328,7 @@ function desk(){
     if(cmd==='read'){active=false;signature='';$('view').innerHTML='';$('sync').textContent='需重连'}
     return toast(r.error)
    }
-   if(r.closed){active=false;$('view').innerHTML='';signature='';$('sync').textContent='托管中';return}
+   if(r.closed){active=false;$('view').innerHTML='';signature='';$('sync').textContent=standard(state)?'已断开 · 等待重新连接':'托管中';return}
    if(cmd==='announce')toast('已发布至全桌')
    active=true;$('sync').textContent='已连接'
    if(cmd==='attach')$('key').value=''
@@ -327,6 +336,9 @@ function desk(){
    const sig=JSON.stringify({...r,now:0})
    if(signature===sig)return
    if(cmd==='read'&&r.draft&&state?.draft&&state.step===r.step&&state.paused===r.paused)return
+   if(standard(r)&&((r.job&&r.job.id!==job?.id)||r.threads?.some(t=>!t.closed&&!t.waiting&&!state?.threads?.some(x=>x.id===t.id&&x.messages.length===t.messages.length)))){
+    toast('有新的主持待办');navigator.vibrate?.(80)
+   }
    state=r;signature=sig;job=r.job;deskStep=r.step
    $('view').innerHTML='<div class="tag">'+esc(edition(r.edition).title)+'</div><h2>'+r.code+' · '+phases[r.phase]+'　'+(r.night?'第'+r.night+'轮':'')+'</h2>'+
     '<p>存活 '+r.players.filter(p=>!p.dead).length+' 人　'+(r.mask?' · 梦中身份 '+display(r.mask):'')+(r.bluffs?.length?' · 伪装 '+r.bluffs.map(display).join('、'):'')+(r.decoy!=null?'假信标 '+seat(r.decoy):'')+'</p>'+
@@ -370,7 +382,7 @@ function desk(){
   if(cmd==='judge'&&job&&confirm('核对并执行本次裁决？'))call(cmd,{id:job.id,book:job.kind==='book'?{a:Number($('bookA').value),c:Number($('bookC').value),flag:$('bookFlag').value}:undefined,values:job.choices.map((_,i)=>$('q'+i).value),reason:$('why').value})
  }
  setInterval(()=>{if(active)call('read')},2500)
- setInterval(()=>{if($('timer'))$('timer').textContent=!deadline?'等待确认':Math.max(0,Math.ceil((deadline-Date.now())/1000))+' 秒'},250)
+ setInterval(()=>{if($('timer'))$('timer').textContent=!deadline?'待确认 · '+Math.max(0,Math.floor((Date.now()-job.started)/1000))+' 秒':Math.max(0,Math.ceil((deadline-Date.now())/1000))+' 秒'},250)
  $('sync').onclick=()=>active&&call('read')
 }
 if(params.has('desk'))desk();else players()

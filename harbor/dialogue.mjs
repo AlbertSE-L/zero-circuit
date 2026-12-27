@@ -4,15 +4,20 @@ const ensure=(x)=>{if(!x)throw Error('请核对当前待办及操作权限')}
 const clean=x=>{ensure(typeof x==='string'&&x.trim()&&x.length<=240);return x.trim()}
 const open=r=>(r.threads||[]).filter(t=>!t.closed)
 export const blocked=r=>!!r.paused||open(r).some(t=>t.block)
-export function monitor(r,now){
+function pendingSince(r){
  const work=open(r).filter(t=>!t.waiting)
  const times=work.map(t=>t.since)
  if(r.phase==='setup'||r.job&&r.deadline==null)times.push(r.job?.started??r.setupAt)
- return times.some(t=>now-t>=120000)?2:times.some(t=>now-t>=60000)?1:0
+ const valid=times.filter(Number.isFinite)
+ return valid.length?Math.min(...valid):null
+}
+export function monitor(r,now){
+ const since=pendingSince(r)
+ return since==null?0:now-since>=120000?2:now-since>=60000?1:0
 }
 export function visible(r,i){
  const host=i===(r.host??0)
- return {held:blocked(r),paused:!!r.paused,...(host?{delay:r.delay||0}:{}),
+ return {held:blocked(r),paused:!!r.paused,...(host?{delay:r.delay||0,...(r.edition==='trouble-brewing'?{pendingSince:pendingSince(r),inviteUntil:r.invite?r.expires:null}:{})}:{}),
   inbox:(r.threads||[]).filter(t=>t.owner===i).map(({id,messages,closed,waiting,claim})=>({id,messages,closed,waiting,claim}))}
 }
 export function contact(r,i,b,publish=announce){
