@@ -107,7 +107,7 @@ function information(r,i,k,a){
 }
 function advance(r){
  r.turn=null
- if(by(r,21)==null)return finish(r)
+ if(by(r,21)==null||live(r).length<=2)return finish(r)
  while(r.queue.length){
   const i=r.queue.shift(),p=r.players[i],k=mask(p)
   if(p.dead&&k!==8||k===6&&r.executed==null)continue
@@ -161,6 +161,7 @@ function act(r,i,a){
  if(!r.job)advance(r)
 }
 function execute(r,i){
+ r.executed=null
  if(i!=null){
   remember(r,'execute',{i})
   log(r,seat(i)+'被处决')
@@ -250,7 +251,10 @@ export function move(r,i,b){
   if(cmd==='leave'&&host){delete r.invite;delete r.grant;r.online=false}
   ps.splice(cmd==='leave'?i:j,1);r.host=Math.max(0,ps.indexOf(h));reset(r);return
  }
- if(host&&cmd==='stop')return reset(r)
+ if(host&&cmd==='stop'){
+  if(!['lobby','setup'].includes(r.phase))r.lastEnd={gameNo:r.gameNo||1,completed:r.phase==='done',winner:r.winner||null}
+  return reset(r)
+ }
  check(!blocked(r),'等待主持处理')
  if(exchange(r,i,cmd,j))return
  if(r.phase==='lobby'&&host){
@@ -258,7 +262,7 @@ export function move(r,i,b){
    check(['human','ai'].includes(b.hosting));r.hosting=b.hosting;phase(r,'lobby');return
   }
   check(cmd==='start')
-  r.draft=draft(ps.length);r.setupAt=Date.now();r.log=[];r.audit=[];r.night=0;phase(r,'setup');return
+  r.gameNo=(r.gameNo||0)+1;r.draft=draft(ps.length);r.setupAt=Date.now();r.log=[];r.audit=[];r.night=0;phase(r,'setup');return
  }
  if(cmd==='act')return act(r,i,b.targets)
  if(host&&cmd==='vote'&&r.phase==='day'){phase(r,'nominate');return}
@@ -304,7 +308,7 @@ export function view(r,i){
   bluffs:p.role===21?r.bluffs.map(x=>roles[x]):undefined}
  const grimoire=taskNow&&k===18?(r.spyBook??(active(r,i)?render(book(r)):undefined)):undefined
  return {...readiness(r),...visible(r,i),host,me:i,players,identity,task:taskNow,grimoire,mail:p.mail,
-  code:r.code,step:r.step,v:r.v,phase:r.phase,night:r.night,hosting:r.hosting,swap:r.swap,
+  gameNo:r.gameNo||0,code:r.code,step:r.step,v:r.v,phase:r.phase,night:r.night,hosting:r.hosting,swap:r.swap,
   ballot:r.ballot,ballots:r.ballots||[],threshold:Math.ceil(players.filter(p=>!p.dead).length/2),
   waiting:[],waitingCount:0,winner:r.winner,log:r.log||[],recap:done?(r.timeline||[]):undefined,
   ...(i===host?{invited:!!(r.grant||r.invite),online:!!r.online,disconnected:!!r.disconnected}:{} )}

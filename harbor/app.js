@@ -84,6 +84,7 @@ function players(){
     auth={code:data.code,token:data.token};delete data.token
     localStorage.setItem('harbor-seat',JSON.stringify(auth));history.replaceState(null,'','?room='+auth.code)
    }
+   if(data.phase==='lobby'&&r?.phase==='lobby'&&r.code===data.code&&r.me!==data.me)toast('现为'+seat(data.me)+'，请确认准备状态')
    if(data.step!==r?.step){picks=[];shown=false}
    r=data;offset=r.review?r.review.now-Date.now():0;render()
   },
@@ -128,6 +129,7 @@ function players(){
   const min=r.fixed?8:5,max=r.fixed?8:15
   let out=lobby?invite+configuration(r,host)+readyBar(r)+'<h2>候船厅　'+ps.length+' / '+max+'</h2><small>按入座顺序围坐 · '+min+' 人起可开局，随机发放身份</small>':
    '<div class="row"><span class="tag">第 '+r.night+' 轮　'+phases[phase]+'</span><b>存活 '+ps.filter(p=>!p.dead).length+' 人</b></div>'
+  if(standard(r)&&r.gameNo)out='<small>'+(lobby?'下一局 · 第 '+(r.gameNo+1):'第 '+r.gameNo)+' 局</small>'+out
   if(lobby){
    out+='<section>主持方式 · '+({auto:'自动',human:'真人',ai:'AI 会话'})[r.hosting]+(host?'<div class="bar">'+['auto','human','ai'].map((k,i)=>standard(r)&&!i?'':btn('host-'+k,['自动','真人','AI 会话'][i],k===r.hosting?'primary':'')).join('')+'</div>':'')+'</section>'
   }
@@ -248,7 +250,7 @@ function players(){
    return net.send('cast',{yes:cmd==='yes'})
   }
   if(cmd==='act'||cmd==='skip')return net.send('act',{targets:cmd==='skip'?[]:picks})
-  if(/^(kick|leave|again|stop)/.test(cmd)&&!confirm(({leave:'释放你的座位',again:'重新发牌',stop:'终止回房'})[cmd]||'移出该成员'))return
+  if(/^(kick|leave|again|stop)/.test(cmd)&&!confirm(({leave:'释放你的座位',again:'回到准备区，全员需重新准备。当前复盘将清空。',stop:r.ballot?'终止本局？当前表决将作废，全员回准备区。':'终止本局并回准备区？'})[cmd]||'移出该成员'))return
   if((cmd.startsWith('kick')||cmd==='leave')&&!['lobby','done'].includes(r.phase)&&!confirm('此操作将结束全桌游戏，确认？'))return
   if(cmd.startsWith('kick'))return net.send('kick',{j:Number(cmd.slice(4))})
   net.send(cmd)
@@ -306,8 +308,14 @@ function desk(){
   return '<details><summary>真实魔典</summary>'+lines([...r.job.data.real].reverse())+'</details><h3>快照底稿 · 已同步公开死亡</h3>'+lines([...r.job.data.preview].reverse())+
    '<p>仅选择「编辑快照」时生效</p><select id="bookA">'+seats+'</select><select id="bookFlag"><option value="swap">与下方席位交换身份</option><option value="poisoned">切换中毒标记</option><option value="used">切换已用标记</option></select><select id="bookC">'+seats+'</select>'
  }
+ function cover(){
+  if(!$('view')?.innerHTML)return
+  $('view').hidden=true;$('uncover').hidden=false
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cover()})
+ addEventListener('pagehide',cover)
  let state,active=false,auth={},busy=false,deadline=0,signature='',job,deskStep
- app.innerHTML='<section><div class="tag">灯塔值班室　/　私密席位</div><h2>说书人控制台</h2><input id="code" placeholder="房间号" maxlength="6" value="'+esc(room)+'"><input id="key" type="password" placeholder="本机控制密钥" autocomplete="off"><div class="bar">'+btn('attach','连接并恢复','primary')+btn('drop','断开主持')+'</div></section><div id="view"></div>'
+ app.innerHTML='<section><div class="tag">灯塔值班室　/　私密席位</div><h2>说书人控制台</h2><input id="code" placeholder="房间号" maxlength="6" value="'+esc(room)+'"><input id="key" type="password" placeholder="本机控制密钥" autocomplete="off"><div class="bar">'+btn('attach','连接并恢复','primary')+btn('drop','断开主持')+'</div></section><button id="uncover" hidden data-do="uncover">恢复查看私密控制台</button><div id="view"></div>'
  if(ticket||sessionStorage.getItem('desk:'+room)){
   $('code').readOnly=true;$('key').hidden=true
   app.querySelector('[data-do=attach]').textContent=ticket?'领取邀请并主持':'恢复主持'
@@ -342,6 +350,7 @@ function desk(){
    state=r;signature=sig;job=r.job;deskStep=r.step
    $('view').innerHTML='<div class="tag">'+esc(edition(r.edition).title)+'</div><h2>'+r.code+' · '+phases[r.phase]+'　'+(r.night?'第'+r.night+'轮':'')+'</h2>'+
     '<p>存活 '+r.players.filter(p=>!p.dead).length+' 人　'+(r.mask?' · 梦中身份 '+display(r.mask):'')+(r.bluffs?.length?' · 伪装 '+r.bluffs.map(display).join('、'):'')+(r.decoy!=null?'假信标 '+seat(r.decoy):'')+'</p>'+
+    (standard(r)&&r.lastEnd?'<p>上局 · 第'+r.lastEnd.gameNo+'局 · '+(r.lastEnd.completed?esc(r.lastEnd.winner):'房主提前终止')+'</p>':'')+
     (standard(r)&&['day','nominate'].includes(r.phase)?'<section><b>即时判定 · 本局后续生效</b><p>仅在规则允许时使用，确认声明前可调整。</p>'+
      btn('policy-shot','猎手对陌客 · '+(r.policy?.shot?'判为恶魔':'不判为恶魔'),'full')+
      btn('policy-virgin','间谍首次提名贞洁者 · '+(r.policy?.virgin?'触发':'不触发'),'full')+'</section>':'')+
@@ -352,11 +361,15 @@ function desk(){
     (r.spyHistory||[]).slice().reverse().map(h=>'<details><summary>第'+h.night+'夜 · '+seat(h.i)+' 已展示魔典</summary>'+lines([...h.lines].reverse())+'</details>').join('')+
     '<h2>值班交接</h2>'+(r.audit||[]).slice().reverse().map(a=>'<section><b>第'+a.night+'夜 · '+esc(a.reason)+'</b><p>干扰 / 保护 / 夜袭　'+[a.poison,a.guard,a.attack].map(x=>x===null?'无':seat(x)).join(' / ')+'</p>'+
     lines(a.results.map(x=>seat(x.i)+' '+display(r.players[x.i].role)+' '+describe(x.label)+' · '+describe(x.given)+' '+(x.reason?x.reason+'，基准 '+describe(x.truth):'')))+'</section>').join('')
+   if(document.hidden)cover()
   }catch{$('sync').textContent='网络异常';toast('连接失败，核对主持状态')}
   finally{busy=false}
  }
  app.onclick=e=>{
   const cmd=e.target.dataset.do
+  if(cmd==='uncover'&&!document.hidden){
+   $('view').hidden=false;$('uncover').hidden=true;return
+  }
   if(cmd==='attach'){
    auth={code:$('code').value.trim(),grant:auth.grant||(!ticket?sessionStorage.getItem('desk:'+room):null),key:$('key').value.trim()||auth.key}
    signature='';call(cmd)

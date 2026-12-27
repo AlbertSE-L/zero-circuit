@@ -48,7 +48,7 @@ export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
   function invite(original,b){
    check(original.step===b.step)
    const r=structuredClone(original),ticket=b.cmd==='invite'?randomBytes(24).toString('hex'):null
-   r.grant=null;r.invite=ticket?hash(ticket):null;r.expires=Date.now()+30*60000
+   delete r.lastEnd;r.grant=null;r.invite=ticket?hash(ticket):null;r.expires=Date.now()+30*60000
    r.online=false;leases.delete(r.code)
    r.disconnected=!!ticket&&!!(original.online||original.disconnected||original.job)
    if(!blocked(r)&&r.job&&r.deadline!=null){
@@ -95,7 +95,7 @@ export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
    }
    leases.set(b.code,{id:b.session,until:Date.now()+15000})
    const {phase,night,log,audit,job,deadline,decoy,code,requested}=r
-   return {policy:r.policy,policyVersion:['day','nominate'].includes(r.phase)?r.v:undefined,spyHistory:r.spyHistory?.map(({night,i,lines})=>({night,i,lines})),turn:r.turn,edition:edition(r.edition).id,threads:r.threads||[],paused:r.paused,hosting:r.hosting,draft:r.draft?{...r.draft,roles,undo:!!r.undoDraft}:null,step:r.step,events:r.events||[],mask:roles[r.mask],bluffs:r.bluffs?.map(k=>roles[k]),phase,night,log,audit,job,deadline,decoy,code,requested,now:Date.now(),
+   return {lastEnd:r.lastEnd,gameNo:r.gameNo,policy:r.policy,policyVersion:['day','nominate'].includes(r.phase)?r.v:undefined,spyHistory:r.spyHistory?.map(({night,i,lines})=>({night,i,lines})),turn:r.turn,edition:edition(r.edition).id,threads:r.threads||[],paused:r.paused,hosting:r.hosting,draft:r.draft?{...r.draft,roles,undo:!!r.undoDraft}:null,step:r.step,events:r.events||[],mask:roles[r.mask],bluffs:r.bluffs?.map(k=>roles[k]),phase,night,log,audit,job,deadline,decoy,code,requested,now:Date.now(),
     players:r.players.map(p=>({state:status(p,night),used:!!p.used,name:p.name,role:roles[p.role],dead:p.dead,action:p.action,mail:p.mail}))}
   }
   return {tick,desk,invite}
