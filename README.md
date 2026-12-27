@@ -1,5 +1,12 @@
 # 零点回路 · Zero Circuit
 
+## [From Prompt to Party · 从发牌器到多人桌游平台](docs/from-prompt-to-party/README.md)
+
+为什么电脑能打开，手机却连不上？为什么玩家看见了胜负，AI 主持却只看见大厅？这组开发手记从聚会现场的问题出发，记录七款游戏如何共用房间、保护各自的秘密，以及我们怎样验证断线后还能继续玩。
+
+- **想了解设计取舍**，读[七款游戏带来的七个问题](docs/from-prompt-to-party/field-notes.md)和[系统架构与新游戏接入](docs/from-prompt-to-party/architecture.md)。
+- **准备组织联测**，从[联测卡](docs/from-prompt-to-party/playtest.md)开始，结合[测试数据](docs/from-prompt-to-party/evidence.md)和[更新记录](docs/from-prompt-to-party/changes.md)判断验证范围。
+
 ## 平台开发入口
 
 - [开发规范](AGENTS.md) · [决策记录](docs/decisions.md) · [架构审计](docs/architecture.md)
