@@ -1,12 +1,12 @@
 // Game adapter supplies current seat, snapshot, and phase-specific retry policy.
-export function transport({read,apply,expired,notify,display,retryable,restore,onRecover,snapshot=s=>s,endpoint='room'}){
+export function transport({read,apply,expired,notify,display,retryable,restore,onRecover,snapshot=s=>s,privateActions=false,endpoint='room'}){
  const localHost=/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname)
  let incompatible=false,timer,failures=0,last=0,latency=0,writing=false,reading=false,pending=null,storageOK=true
  const storage='snapshot:'+location.pathname
  const persist=()=>{
   const {seat,state,selection}=read()
   try{
-   if(state&&seat)localStorage.setItem(storage,JSON.stringify({schema:1,token:seat.token,state:snapshot(state),selection,pending,last}))
+   if(state&&seat)localStorage.setItem(storage,JSON.stringify({schema:1,token:seat.token,state:snapshot(state),selection:privateActions?[]:selection,pending:privateActions&&pending?{op:pending.op,checkOnly:true}:pending,last}))
   }catch{storageOK=false}
  }
  function show(){
@@ -54,7 +54,8 @@ export function transport({read,apply,expired,notify,display,retryable,restore,o
   try{
    const ok=await request({...seat,cmd:'sync',v:state?.v,checkOp:pending?.op})
    if(ok&&pending&&pending===checking&&!writing){
-    if(pending.step!==read().state?.step){pending=null;notify('阶段已变化，未重发上轮操作')}
+    if(pending.checkOnly){pending=null;notify('未找到操作回执，请核对当前任务后重新选择')}
+    else if(pending.step!==read().state?.step){pending=null;notify('阶段已变化，未重发上轮操作')}
     else repeat=true
    }
   }catch{failures++}
@@ -95,8 +96,9 @@ export function transport({read,apply,expired,notify,display,retryable,restore,o
    const saved=JSON.parse(localStorage.getItem(storage))
    if(saved&&(!saved.last||Date.now()-saved.last>7*86400000||saved.schema!==1))localStorage.removeItem(storage)
    else if(seat&&saved?.token===seat.token&&saved.state.code===seat.code){
-    pending=saved.pending;last=saved.last
-    restore(saved.state,saved.selection)
+    pending=privateActions&&saved.pending?{op:saved.pending.op,checkOnly:true}:saved.pending;last=saved.last
+    restore(privateActions?snapshot(saved.state):saved.state,privateActions?[]:saved.selection)
+    if(privateActions)persist()
    }
   }catch{localStorage.removeItem(storage)}
   addEventListener('online',sync)

@@ -74,8 +74,8 @@ function selectEdition(){
 function players(){
  let auth=JSON.parse(localStorage.getItem('harbor-seat')||'null'),r,picks=[],shown=false
  if(!room||room!==auth?.code)auth=null
- const net=transport({read:()=>({seat:auth,state:r,selection:picks}),retryable:['act','cast'],notify:toast,
-  snapshot:s=>({...s,identity:null,grimoire:null,inbox:[],mail:[],recap:null,v:-1}),
+ const net=transport({read:()=>({seat:auth,state:r,selection:picks}),privateActions:true,retryable:['act','cast'],notify:toast,
+  snapshot:s=>({...s,task:null,players:s.players.map(({name,dead,spent})=>({name,dead,spent})),identity:null,grimoire:null,inbox:[],mail:[],recap:null,v:-1}),
   restore(s,a){r=s;picks=a||[];render()},
   expired(){auth=r=null;shown=false;picks=[];localStorage.removeItem('harbor-seat');history.replaceState(null,'',location.pathname);render()},
   apply(data){
@@ -176,7 +176,7 @@ function players(){
    out+='</div>'
   }
   if(phase==='day')out+='<section>'+esc(r.log.at(-1))+'<p>请自由讨论，房主在讨论结束后开启投票。</p>'+(host?btn('vote','开放提名','primary full'):'')+'</section>'
-  if(phase==='review')out+='<section>等待说书人裁决</section>'
+  if(phase==='review'&&!standard(r))out+='<section>等待说书人裁决</section>'
   if(r.waitingCount||waiting.length)out+='<p class="muted">待确认 · '+(phase==='night'?r.waitingCount+' 人':names(waiting))+'</p>'
   if(done)out+=standard(r)?publicRecap(r.recap):'<section><h2>信号复盘</h2>'+(r.recap||[]).map(a=>'<p><b>第'+a.night+'夜</b>　'+esc(a.reason)+'</p>'+a.results.map(x=>seat(x.i)+' '+display(ps[x.i].role)+' '+esc(describe(x.label))+' · '+esc(describe(x.given))+(x.reason?'（'+x.reason+'，基准 '+esc(describe(x.truth))+'）':'')).join('<br>')).join('')+'</section>'
   if(!lobby)out+='<details id="log" '+(done?'open':'')+'><summary>行动记录 · '+r.log.length+'</summary>'+lines(r.log?.map(describe))+'</details>'
