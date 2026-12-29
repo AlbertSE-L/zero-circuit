@@ -102,6 +102,12 @@ export function harborHandler(dataDir,sweeps,allow,store=configuredArchive()){
  }
  const route=roomsHandler(dataDir,sweeps,allow,{game:'harbor',store,root,offline,check,initialize,move:(r,i,b)=>engine(r).move(r,i,b),view:playerView,limit:r=>engine(r).limit(r),initPlayer:()=>({dead:false,mail:[],action:null}),extension})
  function handle(req,res,path){
+  // Only this public, room-independent guide. Never expose a general file route.
+  if(req.method==='GET'&&path==='/harbor/storyteller.txt'){
+   const skill=readFileSync(new URL('../skills/harbor-storyteller/SKILL.md',root),'utf8')
+   res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+   res.end(skill.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/,'').trim());return
+  }
   if(req.method==='GET'&&['/harbor/tb-data.mjs','/harbor/names.mjs','/harbor/editions.mjs'].includes(path)){
    res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-cache'})
    res.end(readFileSync(new URL(path.slice(8),root)));return
