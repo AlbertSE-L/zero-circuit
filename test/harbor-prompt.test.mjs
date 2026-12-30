@@ -20,3 +20,10 @@ test('host clipboard, share and fallback carry a short private handoff; guest on
   assert.deepEqual(got,[invite,base])
  }
 })
+
+test('static invitation landing exposes public instructions without JS or room credentials',()=>{
+ const html=read('harbor/index.html')
+ assert.ok(html.includes('<noscript><a href="./storyteller.txt" rel="noreferrer">AI 说书人指引'))
+ for(const word of ['claim','attach','read','setup','confirm','judge','manual','respond','drop','禁止自动覆盖','私密工具输入'])assert.ok(skill.includes(word))
+ assert.doesNotMatch(skill,/#invite=[a-f0-9]{48}/)
+})
