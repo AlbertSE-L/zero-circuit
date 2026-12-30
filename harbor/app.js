@@ -32,7 +32,7 @@ async function share(code,ticket){
   try{const a=(await (await fetch('/api/catalog')).json()).addresses[0];if(a){const u=new URL(a.url);u.port=location.port;base=u.origin}}catch{}
  }
  const url=base+'/harbor/?room='+code+(ticket?'&desk#invite='+ticket:'')
- const text=ticket?'请仅主持 '+code+' 房。先读主持页「AI 说书人指引」，再领取并值守。链接保密，勿公开私密信息。\n'+url:url
+ const text=ticket?'请仅主持 '+code+' 房。先读主持页「AI 说书人指引」，领取后持续值守至本局结束或撤权，主动确认配席发牌、处理夜间裁决和私询。勿停在大厅或配席，链接和私密信息保密。\n'+url:url
  try{if(ticket&&navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);toast('已复制，粘贴给一个新的 AI 会话即可');return}
  if(navigator.share)return await navigator.share({title:'暮港信标',...(ticket?{text}:{url})});await navigator.clipboard.writeText(text);toast(ticket?'一次性说书人链接已复制':'玩家链接已复制')}
  catch(e){if(e.name!=='AbortError')prompt('复制完整邀请',text)}

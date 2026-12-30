@@ -9,7 +9,7 @@ const source=read('harbor/app.js').match(/async function share\([\s\S]*?\n}/)[0]
 test('host clipboard, share and fallback carry a short private handoff; guest only gets player URL',async()=>{
  assert(skill.startsWith('---\nname: harbor-storyteller\ndescription: '))
  const base='https://example.invalid/harbor/?room=123456'
- const invite='请仅主持 123456 房。先读主持页「AI 说书人指引」，再领取并值守。链接保密，勿公开私密信息。\n'+base+'&desk#invite=testticket'
+ const invite='请仅主持 123456 房。先读主持页「AI 说书人指引」，领取后持续值守至本局结束或撤权，主动确认配席发牌、处理夜间裁决和私询。勿停在大厅或配席，链接和私密信息保密。\n'+base+'&desk#invite=testticket'
  for(const mode of ['clipboard','share','prompt']){
   const got=[]
   const navigator={clipboard:{writeText:async t=>{if(mode==='prompt')throw Error();got.push(t)}}}
